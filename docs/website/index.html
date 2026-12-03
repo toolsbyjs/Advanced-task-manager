@@ -2,408 +2,799 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Advanced TaskManager — see every detail of your Windows PC</title>
 <meta name="description" content="Advanced TaskManager is a fast, private, open-source task manager for Windows written in Rust. Standard and Admin views, deep process inspection, system management, intelligence and automation.">
+<meta name="theme-color" content="#07080b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Advanced TaskManager — see every detail of your Windows PC">
+<meta property="og:description" content="A fast, private, open-source task manager for Windows. Threads, memory maps, handles, drivers, live system events, health score and automation.">
+<meta property="og:image" content="https://toolsbyjs.github.io/Advanced-task-manager/images/dashboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb067'/%3E%3Cstop offset='1' stop-color='%23ff6a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='url(%23g)'/%3E%3Crect x='10' y='10' width='12' height='12' rx='2' fill='%2307080b'/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js')</script>
 <style>
-  :root {
-    --bg: #0d1117; --panel: #161b22; --card: #1c222b; --card-hi: #242c38; --border: #303844;
-    --text: #dce2eb; --dim: #8b96a5; --accent: #38bdf8; --purple: #a878ff; --green: #4ade80;
-    --orange: #fb923c; --pink: #f472b6; --yellow: #facc15; --red: #f87171;
-    --radius: 14px; --maxw: 1180px;
-  }
-  body.light {
-    --bg: #eaeef4; --panel: #f7f8fb; --card: #ffffff; --card-hi: #e5ecf6; --border: #d0d6e0;
-    --text: #1a2028; --dim: #606a7a;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
-  header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
-  header.top .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; color: var(--text); }
-  .logo .mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--purple)); display: grid; place-items: center; color: #fff; font-size: 16px; }
-  nav.links { display: flex; gap: 18px; flex: 1; flex-wrap: wrap; }
-  nav.links a { color: var(--dim); font-size: 14px; }
-  nav.links a:hover { color: var(--text); text-decoration: none; }
-  .btn { display: inline-block; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: #04121c; font-weight: 600; border: 0; cursor: pointer; font-size: 15px; }
-  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
-  .btn:hover { text-decoration: none; filter: brightness(1.08); }
-  .toggle { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-  .hero { padding: 72px 0 40px; text-align: center; }
-  .hero h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
-  .hero h1 span { background: linear-gradient(90deg, var(--accent), var(--purple)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .hero p.lead { font-size: 19px; color: var(--dim); max-width: 760px; margin: 0 auto 26px; }
-  .hero .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .badges { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
-  .badge { font-size: 12.5px; padding: 4px 11px; border-radius: 99px; background: var(--card); border: 1px solid var(--border); color: var(--dim); }
-  .shot { margin: 40px auto 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: 0 30px 80px rgba(0,0,0,.45); max-width: 1100px; cursor: zoom-in; }
-  .shot img { display: block; width: 100%; height: auto; }
-  section { padding: 64px 0; border-top: 1px solid var(--border); }
-  section h2 { font-size: 32px; margin: 0 0 8px; letter-spacing: -0.01em; }
-  section p.sub { color: var(--dim); margin: 0 0 30px; font-size: 17px; max-width: 820px; }
-  .grid { display: grid; gap: 18px; }
-  .g2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
-  .g3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  .g4 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
-  .card h3 { margin: 0 0 8px; font-size: 18px; }
-  .card p { margin: 0; color: var(--dim); }
-  .card ul { margin: 8px 0 0; padding-left: 18px; color: var(--dim); }
-  .card li { margin: 3px 0; }
-  .icon { font-size: 26px; margin-bottom: 8px; }
-  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; margin-bottom: 10px; }
-  .p-blue { background: rgba(56,189,248,.15); color: var(--accent); }
-  .p-purple { background: rgba(168,120,255,.15); color: var(--purple); }
-  .p-green { background: rgba(74,222,128,.15); color: var(--green); }
-  .p-orange { background: rgba(251,146,60,.15); color: var(--orange); }
-  .p-pink { background: rgba(244,114,182,.15); color: var(--pink); }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { color: var(--dim); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
-  td.y { color: var(--green); } td.n { color: var(--dim); }
-  .tour { display: grid; grid-template-columns: 1fr 1.25fr; gap: 34px; align-items: center; margin: 46px 0; }
-  .tour.rev { grid-template-columns: 1.25fr 1fr; }
-  .tour.rev .text { order: 2; }
-  .tour img { width: 100%; border-radius: 12px; border: 1px solid var(--border); cursor: zoom-in; box-shadow: 0 16px 40px rgba(0,0,0,.35); }
-  .tour h3 { font-size: 24px; margin: 0 0 10px; }
-  .tour ul { color: var(--dim); padding-left: 18px; }
-  .tour li { margin: 5px 0; }
-  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; counter-reset: step; }
-  .flow .card { position: relative; padding-top: 34px; }
-  .flow .card::before { counter-increment: step; content: counter(step); position: absolute; top: 12px; left: 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #04121c; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
-  pre { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; overflow-x: auto; font-size: 14px; }
-  code, kbd { font-family: "Cascadia Code", Consolas, monospace; }
-  kbd { background: var(--card-hi); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; font-size: 13px; }
-  details { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 10px 0; }
-  details summary { cursor: pointer; font-weight: 600; }
-  details p { color: var(--dim); margin: 10px 0 0; }
-  footer { border-top: 1px solid var(--border); padding: 36px 0 60px; color: var(--dim); font-size: 14px; }
-  footer .cols { display: flex; gap: 40px; flex-wrap: wrap; justify-content: space-between; }
-  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; padding: 30px; }
-  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
-  .lightbox.open { display: flex; }
-  .stat { text-align: center; }
-  .stat b { display: block; font-size: 34px; color: var(--accent); }
-  .stat span { color: var(--dim); font-size: 14px; }
-  @media (max-width: 860px) { .tour, .tour.rev { grid-template-columns: 1fr; } .tour.rev .text { order: 0; } nav.links { display: none; } .g2 { grid-template-columns: 1fr; } }
+/* VOICE   occasion: a product launch page for people who like to look under the hood
+   IDEA    an engineering inspection of the machine: silicon, traces, HUD callouts, a lab bench at night
+   PICTURE a live WebGL CPU die on a motherboard; its cores glow with load and pulses race along the traces
+   COLOUR  graphite ground #07080b, ink #e9edf3, cyan telemetry #38d4f8, orange accent #ff8a3d, violet #a878ff
+   TYPE    Segoe UI Variable Display + Segoe UI, Cascadia Code for figures (no font downloads: zero requests)
+   LAYOUT  laptop: copy in the left 45%, chip fills the right; phone: copy on top, chip beneath in the first screen */
+:root{
+  color-scheme:dark;
+  --bg:#07080b;--bg2:#0b0d11;--panel:#0f1217;--card:#12161c;--line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.14);
+  --ink:#e9edf3;--dim:#9aa4b2;--mute:#6c7583;
+  --cy:#38d4f8;--or:#ff8a3d;--or2:#ffb067;--vi:#a878ff;--gr:#4ade80;--pk:#f472b6;--ye:#facc15;
+  --r:18px;--max:1240px;--gut:max(5vw,16px);
+  --disp:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --text:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--text);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--cy);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-radius:6px}
+::selection{background:color-mix(in srgb,var(--or) 45%,transparent)}
+.wrap{max-width:var(--max);margin:0 auto;padding-inline:var(--gut)}
+code,kbd,.mono{font-family:var(--mono)}
+code{font-size:.92em;color:#cfe9f5}
+
+/* background texture: faint lab-bench grid that fades out */
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:
+  radial-gradient(1200px 700px at 80% -10%,rgba(56,212,248,.07),transparent 60%),
+  radial-gradient(900px 600px at -10% 40%,rgba(168,120,255,.05),transparent 60%),
+  linear-gradient(var(--bg),var(--bg))}
+
+/* progress + nav */
+.prog{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--cy),var(--vi),var(--or))}
+header.top{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.top.solid{background:rgba(9,11,14,.72);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border-bottom-color:var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font:650 17px var(--disp);color:var(--ink);white-space:nowrap}
+.logo:hover{text-decoration:none}
+.logo .mk{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--or2),#ff6a2b);display:grid;place-items:center;box-shadow:0 0 18px rgba(255,138,61,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+.logo .mk i{width:11px;height:11px;border-radius:2px;background:var(--bg)}
+nav.links{display:flex;gap:4px;flex:1;justify-content:center}
+nav.links a{color:var(--dim);font-size:14px;padding:6px 11px;border-radius:8px}
+nav.links a:hover,nav.links a.on{color:var(--ink);background:rgba(255,255,255,.05);text-decoration:none}
+.kbtn{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--line2);color:var(--dim);border-radius:10px;padding:6px 8px 6px 12px;font:13px var(--text);cursor:pointer}
+.kbtn:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
+.kbtn kbd{font-size:11px;background:rgba(255,255,255,.07);border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--ink)}
+.btn{position:relative;display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border-radius:12px;font:600 15.5px var(--text);color:#1a0b02;background:linear-gradient(180deg,#ffb067,#ff7a2b);border:0;cursor:pointer;white-space:nowrap;box-shadow:0 10px 30px -8px rgba(255,122,43,.6),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(0,0,0,.15);transition:transform .15s,box-shadow .2s}
+.btn:hover{text-decoration:none;transform:translateY(-1px);box-shadow:0 16px 40px -8px rgba(255,122,43,.75),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:18px;height:18px}
+.btn.ghost{color:var(--ink);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line2);backdrop-filter:blur(6px)}
+.btn.ghost:hover{background:rgba(255,255,255,.09)}
+.btn.sm{padding:9px 16px;font-size:14px;border-radius:10px}
+
+/* HERO */
+.hero{position:relative;min-height:min(100svh,1000px);display:grid;align-items:center;overflow:hidden;isolation:isolate}
+#gl{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;z-index:-1;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+html.nogl .hero{background:radial-gradient(60% 70% at 72% 50%,rgba(56,212,248,.16),transparent 60%),radial-gradient(40% 50% at 75% 55%,rgba(255,138,61,.14),transparent 70%)}
+.hero-copy{width:100%;max-width:var(--max);margin:0 auto;padding:120px var(--gut) 110px;pointer-events:none}
+.hero-copy .in{max-width:560px}
+.hero-copy a,.hero-copy button{pointer-events:auto}
+.ver{display:inline-flex;align-items:center;gap:10px;padding:5px 12px 5px 6px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--dim);font-size:13.5px;backdrop-filter:blur(6px)}
+.ver b{font:600 12px var(--mono);color:#1a0b02;background:var(--or2);padding:2px 8px;border-radius:99px}
+.ver:hover{text-decoration:none;color:var(--ink)}
+h1{font:700 clamp(42px,6.2vw,80px)/1.02 var(--disp);letter-spacing:-.035em;margin:22px 0 20px;text-wrap:balance}
+h1 .sheen{background:linear-gradient(100deg,#fff 0%,#cfe9f5 40%,#ffd2ae 60%,#fff 80%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 9s ease-in-out infinite}
+@keyframes sheen{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+.lead{font-size:clamp(17px,1.5vw,19px);color:#b8c1cd;margin:0 0 30px;max-width:540px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+.chip{font-size:13px;padding:5px 12px;border-radius:99px;background:rgba(10,12,16,.55);border:1px solid var(--line);color:var(--dim);backdrop-filter:blur(6px)}
+.hint{position:absolute;right:var(--gut);bottom:34px;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px;pointer-events:none}
+.hint i{width:7px;height:7px;border-radius:50%;background:var(--or);box-shadow:0 0 10px var(--or);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.call{position:absolute;left:0;top:0;z-index:1;pointer-events:none;will-change:transform;opacity:0;transition:opacity .6s}
+.call.show{opacity:1}
+.call .dot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;border:2px solid var(--cy);background:var(--bg);box-shadow:0 0 12px var(--cy)}
+.call .ln{position:absolute;left:0;top:0;width:64px;height:1px;background:linear-gradient(90deg,var(--cy),rgba(56,212,248,.2));transform-origin:0 0;transform:rotate(-38deg)}
+.call .lb{position:absolute;left:50px;top:-74px;white-space:nowrap;padding:8px 12px;border-radius:10px;background:rgba(8,10,14,.66);border:1px solid rgba(56,212,248,.3);backdrop-filter:blur(8px);font-size:12.5px;color:var(--dim);line-height:1.35}
+.call .lb b{display:block;font:600 15px var(--mono);color:var(--ink)}
+.call.l .ln{transform:rotate(-142deg)}
+.call.l .lb{left:auto;right:50px}
+.call.o .dot{border-color:var(--or);box-shadow:0 0 12px var(--or)}
+.call.o .ln{background:linear-gradient(90deg,var(--or),rgba(255,138,61,.2))}
+.call.o .lb{border-color:rgba(255,138,61,.35)}
+
+/* generic section */
+section{position:relative;padding-block:clamp(64px,9vw,128px)}
+.kick{display:inline-flex;align-items:center;gap:8px;color:var(--cy);font-size:14.5px;font-weight:600;margin-bottom:14px}
+.kick svg{width:16px;height:16px}
+h2{font:700 clamp(32px,4.2vw,54px)/1.06 var(--disp);letter-spacing:-.03em;margin:0 0 16px;text-wrap:balance;max-width:880px}
+.sub{color:var(--dim);font-size:clamp(16.5px,1.4vw,18.5px);margin:0 0 44px;max-width:720px}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:var(--r);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html.js .rv{opacity:0;transform:translateY(26px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+html.js .rv.in{opacity:1;transform:none}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stat{background:var(--bg2);padding:26px 24px}
+.stat b{display:block;font:600 clamp(34px,4vw,50px)/1 var(--mono);letter-spacing:-.04em;color:var(--ink)}
+.stat b small{font-size:.5em;color:var(--dim);margin-left:4px;letter-spacing:0}
+.stat span{display:block;margin-top:10px;color:var(--dim);font-size:14.5px}
+.stat:nth-child(1) b{color:var(--cy)}.stat:nth-child(4) b{color:var(--or2)}
+
+/* holo monitor */
+.holo{padding-top:clamp(40px,6vw,80px)}
+.holo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(24px,4vw,60px);align-items:center}
+.mon{perspective:2000px;position:relative}
+.mon-tilt{transform-style:preserve-3d;transform:rotateX(var(--tx,18deg)) rotateY(var(--ty,0deg));transition:transform .12s linear;will-change:transform}
+.mon-frame{position:relative;border-radius:16px;padding:10px;background:linear-gradient(160deg,#2a2f37,#111419 40%,#0b0d10);box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 120px -30px rgba(0,0,0,.9),0 0 90px -20px rgba(56,212,248,.25),inset 0 1px 0 rgba(255,255,255,.12)}
+.mon-screen{position:relative;border-radius:9px;overflow:hidden;background:#000;aspect-ratio:1480/920}
+.mon-screen img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.glare{position:absolute;inset:0;pointer-events:none;background:radial-gradient(600px circle at var(--gx,30%) var(--gy,0%),rgba(255,255,255,.13),transparent 45%),linear-gradient(115deg,rgba(255,255,255,.07),transparent 35%)}
+.mon-floor{position:absolute;left:8%;right:8%;bottom:-60px;height:80px;background:radial-gradient(50% 50% at 50% 50%,rgba(56,212,248,.22),transparent 70%);filter:blur(10px);pointer-events:none}
+.hs{position:absolute;left:var(--x);top:var(--y);width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:0;padding:0;cursor:pointer;background:radial-gradient(circle,var(--or) 0 4px,rgba(255,138,61,.25) 5px 100%);box-shadow:0 0 0 1px rgba(255,176,103,.7),0 0 18px rgba(255,138,61,.7);transform:translateZ(20px)}
+.hs::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(255,138,61,.6);animation:ring 2.2s infinite}
+.hs.on{background:radial-gradient(circle,#fff 0 4px,rgba(255,176,103,.6) 5px 100%)}
+@keyframes ring{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.hs-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.hs-list button{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:12px;padding:12px 14px;color:var(--dim);font:15px/1.45 var(--text);cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.hs-list button b{display:block;color:var(--ink);font-weight:600;font-size:16px;margin-bottom:2px}
+.hs-list button:hover{background:rgba(255,255,255,.03)}
+.hs-list button.on{background:rgba(255,138,61,.07);border-color:rgba(255,138,61,.3);color:#c4ccd7}
+
+/* views */
+.seg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:5px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line2);margin-bottom:26px}
+.seg button{position:relative;z-index:1;border:0;background:transparent;color:var(--dim);font:600 15px var(--text);padding:11px 22px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.seg button svg{width:17px;height:17px}
+.seg button[aria-selected=true]{color:#1a0b02}
+.seg .knob{position:absolute;top:5px;bottom:5px;left:5px;width:calc(50% - 5px);border-radius:10px;background:linear-gradient(180deg,#ffb067,#ff7a2b);box-shadow:0 6px 20px -6px rgba(255,122,43,.7);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.seg.adm .knob{transform:translateX(100%)}
+.vt-wrap{overflow-x:auto;border-radius:var(--r)}
+.vt{width:100%;border-collapse:collapse;font-size:15.5px}
+.vt th,.vt td{padding:16px 20px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.vt tr:last-child td{border-bottom:0}
+.vt th{font:600 14px var(--text);color:var(--dim);background:rgba(255,255,255,.02)}
+.vt td:first-child{color:var(--dim);width:24%}
+.vt .s,.vt .a{transition:opacity .4s,background .4s,color .4s}
+.views[data-v=std] .a{opacity:.38}
+.views[data-v=adm] .s{opacity:.38}
+.views[data-v=adm] td.a{background:rgba(255,138,61,.045);color:#f3e2d4}
+.views[data-v=std] td.s{background:rgba(56,212,248,.04)}
+.vt .no{color:var(--mute)}
+
+/* layers */
+.layers{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.stack3d{position:relative;height:clamp(420px,46vw,560px);perspective:1800px;display:grid;place-items:center;--gap:30px}
+.stack3d.open{--gap:64px}
+.stage{position:relative;width:min(300px,62vw);aspect-ratio:1;transform-style:preserve-3d;transform:rotateX(58deg) rotateZ(-40deg) translateZ(calc(var(--gap) * -2.2));transition:transform 1s cubic-bezier(.2,.7,.2,1)}
+.plane{position:absolute;inset:0;border-radius:24px;cursor:pointer;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);
+  background:
+    linear-gradient(color-mix(in srgb,var(--c) 22%,transparent) 1px,transparent 1px) 0 0/24px 24px,
+    linear-gradient(90deg,color-mix(in srgb,var(--c) 22%,transparent) 1px,transparent 1px) 0 0/24px 24px,
+    linear-gradient(135deg,color-mix(in srgb,var(--c) 34%,rgba(10,12,16,.6)),color-mix(in srgb,var(--c) 8%,rgba(10,12,16,.75)));
+  box-shadow:inset 0 0 40px color-mix(in srgb,var(--c) 22%,transparent),0 0 30px -6px color-mix(in srgb,var(--c) 30%,transparent);
+  transform:translateZ(calc(var(--i) * var(--gap)));transition:transform .9s cubic-bezier(.2,.7,.2,1),filter .3s,opacity .3s;transform-style:preserve-3d}
+.plane span{position:absolute;left:18px;bottom:14px;font:700 20px var(--disp);letter-spacing:-.01em;color:#fff;text-shadow:0 0 18px color-mix(in srgb,var(--c) 80%,transparent)}
+.plane em{position:absolute;right:16px;top:12px;font:600 12px var(--mono);font-style:normal;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.plane::before{content:"";position:absolute;inset:28%;border-radius:10px;border:1px solid color-mix(in srgb,var(--c) 50%,transparent);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.stack3d.sel .plane{opacity:.4;filter:saturate(.6)}
+.stack3d.sel .plane.on{opacity:1;filter:none;transform:translateZ(calc(var(--i) * var(--gap) + 34px))}
+.stack3d.all .plane{opacity:1;filter:none}
+.lt{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.lt button{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--dim);font:600 14px var(--text);padding:8px 14px;border-radius:99px;cursor:pointer}
+.lt button i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.lt button[aria-selected=true]{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.lp{padding:28px}
+.lp h3{font:700 26px/1.15 var(--disp);letter-spacing:-.02em;margin:0 0 4px}
+.lp .tag{color:var(--c);font-weight:600;font-size:14.5px}
+.lp ul{margin:16px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}
+.lp li{position:relative;padding-left:18px;color:#bfc7d2;font-size:15px;line-height:1.45}
+.lp li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:2px;background:var(--c);box-shadow:0 0 8px var(--c)}
+html.js .lp:not(.on){display:none}
+html:not(.js) .lp{margin-bottom:14px}
+
+/* tour */
+.tour{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.35fr);gap:clamp(24px,4vw,64px)}
+.step{min-height:78vh;display:flex;flex-direction:column;justify-content:center;padding-block:30px;opacity:.35;transition:opacity .5s}
+.step.on{opacity:1}
+.step .n{font:600 13px var(--mono);color:var(--or2);margin-bottom:10px}
+.step h3{font:700 clamp(24px,2.4vw,32px)/1.12 var(--disp);letter-spacing:-.02em;margin:0 0 14px}
+.step ul{margin:0;padding:0;list-style:none;display:grid;gap:9px}
+.step li{position:relative;padding-left:22px;color:#b6bfcb;font-size:16px;line-height:1.5}
+.step li::before{content:"";position:absolute;left:2px;top:.62em;width:9px;height:1.5px;background:var(--cy)}
+.step .m{display:none;margin-top:20px;border-radius:12px;border:1px solid var(--line2);cursor:zoom-in}
+.screen-col{position:relative}
+.screen-sticky{position:sticky;top:calc(50vh - min(26vw,330px) + 20px);perspective:1800px}
+.screen3d{transform:rotateY(-9deg) rotateX(4deg);transform-style:preserve-3d;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.screen3d .mon-screen img{position:absolute;inset:0;opacity:0;transform:scale(1.03);transition:opacity .7s,transform 1.2s}
+.screen3d .mon-screen img.on{opacity:1;transform:none}
+.sdots{display:flex;gap:6px;justify-content:center;margin-top:26px}
+.sdots button{width:30px;height:4px;border-radius:9px;border:0;padding:0;background:rgba(255,255,255,.14);cursor:pointer;transition:background .3s,width .3s}
+.sdots button.on{background:var(--or);width:46px}
+.scap{text-align:center;color:var(--mute);font-size:13.5px;margin-top:12px}
+
+/* pipeline */
+.pipe{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.rail{position:absolute;left:10%;right:10%;top:34px;height:2px;background:linear-gradient(90deg,rgba(56,212,248,.15),rgba(168,120,255,.25),rgba(255,138,61,.15));overflow:hidden;border-radius:2px}
+.rail i{position:absolute;top:0;left:-20%;width:20%;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent);animation:run 5s linear infinite}
+@keyframes run{to{left:100%}}
+.st{position:relative;text-align:center;padding:0 6px}
+.node{width:68px;height:68px;margin:0 auto 18px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(160deg,#1c2129,#0d1014);border:1px solid var(--line2);box-shadow:0 14px 30px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);animation:ping 5s infinite;animation-delay:var(--d)}
+.node svg{width:28px;height:28px;color:var(--cy)}
+@keyframes ping{0%,100%{box-shadow:0 14px 30px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08)}6%{box-shadow:0 0 0 1px var(--cy),0 0 34px rgba(56,212,248,.6),inset 0 1px 0 rgba(255,255,255,.2)}22%{box-shadow:0 14px 30px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08)}}
+.st h3{font:650 18px var(--disp);margin:0 0 8px}
+.st p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.5}
+.built{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:56px}
+.built .glass{padding:26px}
+.built h3{margin:0 0 12px;font:650 19px var(--disp)}
+.built ul{margin:0;padding-left:18px;color:#b6bfcb;font-size:15.5px}
+.built li{margin:5px 0}
+.built li::marker{color:var(--vi)}
+
+/* privacy */
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.spot{position:relative;padding:26px;overflow:hidden;border-radius:var(--r);background:var(--card);border:1px solid var(--line);transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s}
+.spot::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(380px circle at var(--mx,50%) var(--my,50%),rgba(56,212,248,.12),transparent 45%)}
+.spot::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(56,212,248,.8),transparent 50%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.spot:hover::before,.spot:hover::after{opacity:1}
+.spot .ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;margin-bottom:16px;background:rgba(56,212,248,.08);border:1px solid rgba(56,212,248,.25);color:var(--cy)}
+.spot .ic svg{width:22px;height:22px}
+.spot h3{margin:0 0 8px;font:650 18.5px var(--disp)}
+.spot p{margin:0;color:var(--dim);font-size:15px}
+
+/* get started */
+.gs{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.term{border-radius:14px;overflow:hidden;background:#0a0c10;border:1px solid var(--line2);box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 60px -20px rgba(56,212,248,.15)}
+.term-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#1a1e25,#14171c);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
+.term-bar .tab{display:flex;align-items:center;gap:8px;background:#0a0c10;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:5px 12px;margin-bottom:-11px}
+.term-bar .tab svg{width:14px;height:14px;color:var(--cy)}
+.term-bar .sp{flex:1}
+.copy{background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--dim);font:600 12.5px var(--text);padding:5px 11px;border-radius:7px;cursor:pointer}
+.copy:hover{color:var(--ink)}
+.term pre{margin:0;padding:20px 20px 24px;font:14px/1.75 var(--mono);color:#d6dde6;overflow-x:auto;min-height:196px}
+.term .pr{color:var(--cy)}
+.term .cm{color:var(--mute)}
+.term .ok{color:var(--gr)}
+.caret{display:inline-block;width:8px;height:1.1em;vertical-align:-3px;background:var(--or);animation:blink 1s steps(1) infinite}
+.dl{padding:26px;display:flex;flex-direction:column;gap:16px}
+.dl h3{margin:0;font:650 22px var(--disp)}
+.dl p{margin:0;color:var(--dim);font-size:15.5px}
+.opts-wrap{overflow-x:auto}
+.opts{width:100%;border-collapse:collapse;font-size:14.5px}
+.opts td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opts td:first-child{padding-right:16px;white-space:nowrap}
+.opts td:last-child{color:var(--dim)}
+.opts tr:last-child td{border-bottom:0}
+.keys{margin-top:18px;padding:28px}
+.keys h3{margin:0 0 6px;font:650 20px var(--disp)}
+.keys>p{margin:0 0 22px;color:var(--dim);font-size:15px}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 18px}
+.kc{display:flex;flex-direction:column;gap:10px;color:var(--dim);font-size:14px}
+.kc .ks{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--mute)}
+.key{display:inline-grid;place-items:center;min-width:42px;height:40px;padding:0 11px;border-radius:9px;font:600 13px var(--mono);color:#dfe5ec;cursor:pointer;user-select:none;
+  background:linear-gradient(180deg,#2b313b,#1b1f26);border:1px solid #3a414d;border-top-color:#4a5260;
+  box-shadow:0 4px 0 #090b0e,0 8px 16px -4px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .07s,box-shadow .07s,border-color .15s,color .15s}
+.key:active,.key.down{transform:translateY(3px);border-color:var(--or);color:#fff;box-shadow:0 1px 0 #090b0e,0 0 22px -2px rgba(255,138,61,.65),inset 0 1px 0 rgba(255,255,255,.1)}
+
+/* faq */
+.faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:clamp(24px,5vw,72px);align-items:start}
+.faq-h{position:sticky;top:110px}
+details{border-bottom:1px solid var(--line)}
+details summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px 2px;font:600 17.5px var(--disp)}
+details summary::-webkit-details-marker{display:none}
+details summary i{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line2);display:grid;place-items:center;transition:transform .35s,background .3s,border-color .3s}
+details summary i::before{content:"+";font:400 20px/1 var(--text);color:var(--dim)}
+details[open] summary i{transform:rotate(45deg);background:rgba(255,138,61,.12);border-color:rgba(255,138,61,.45)}
+details p{margin:0 0 22px;color:var(--dim);max-width:640px}
+
+/* docs */
+.dgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.doc{display:block;padding:20px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);transition:transform .2s,border-color .2s,background .2s}
+.doc:hover{text-decoration:none;transform:translateY(-3px);border-color:rgba(56,212,248,.4);background:#141a21}
+.doc h3{margin:0 0 4px;font:650 16.5px var(--disp);display:flex;justify-content:space-between;gap:8px}
+.doc h3::after{content:"\2197";color:var(--mute);font-weight:400;transition:color .2s,transform .2s}
+.doc:hover h3::after{color:var(--cy);transform:translate(2px,-2px)}
+.doc p{margin:0;color:var(--dim);font-size:14.5px}
+
+/* final cta */
+.final{text-align:center;overflow:hidden}
+.final .core{width:min(240px,55vw);aspect-ratio:1;margin:0 auto 34px;border-radius:30px;position:relative;
+  background:linear-gradient(145deg,#2b3038,#0d1014);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 90px -20px rgba(0,0,0,.9),0 0 120px -10px rgba(255,138,61,.35);transform:perspective(900px) rotateX(24deg);animation:float 6s ease-in-out infinite}
+.final .core::before{content:"";position:absolute;inset:22%;border-radius:14px;background:
+  linear-gradient(rgba(7,8,11,.9) 2px,transparent 2px) 0 0/25% 25%,linear-gradient(90deg,rgba(7,8,11,.9) 2px,transparent 2px) 0 0/25% 25%,
+  radial-gradient(circle at 50% 50%,#ffd7b0,#ff8a3d 35%,#a878ff 70%,#38d4f8);box-shadow:0 0 40px rgba(255,138,61,.6);animation:pulse 3s ease-in-out infinite}
+.final .core::after{content:"";position:absolute;inset:8%;border-radius:20px;border:1px dashed rgba(255,190,120,.35)}
+@keyframes float{50%{transform:perspective(900px) rotateX(24deg) translateY(-12px)}}
+@keyframes pulse{50%{filter:brightness(1.25) saturate(1.2)}}
+.final h2{margin-inline:auto}
+.final .sub{margin-inline:auto}
+.final .cta{justify-content:center}
+
+footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--mute);font-size:14px}
+footer .cols{display:flex;gap:28px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start}
+footer a{color:var(--dim)}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}
+
+/* lightbox */
+.lightbox{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:28px;background:rgba(3,4,6,.88);backdrop-filter:blur(8px);cursor:zoom-out}
+.lightbox.open{display:flex;animation:fade .25s}
+.lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 30px 100px rgba(0,0,0,.8)}
+@keyframes fade{from{opacity:0}}
+
+/* command palette */
+.pal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-start;justify-content:center;padding:14vh 16px 16px;background:rgba(3,4,6,.6);backdrop-filter:blur(6px)}
+.pal.open{display:flex;animation:fade .18s}
+.pal-box{width:min(620px,100%);border-radius:16px;overflow:hidden;background:rgba(16,19,24,.96);border:1px solid var(--line2);box-shadow:0 40px 120px rgba(0,0,0,.8),0 0 0 1px rgba(255,138,61,.12)}
+.pal-in{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.pal-in svg{width:18px;height:18px;color:var(--mute);flex:none}
+.pal-in input{flex:1;background:transparent;border:0;outline:0;color:var(--ink);font:16px var(--text)}
+.pal-in kbd{font-size:11px;color:var(--mute);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.pal ul{list-style:none;margin:0;padding:8px;max-height:52vh;overflow:auto}
+.pal li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:10px;color:var(--dim);cursor:pointer;font-size:15px}
+.pal li small{color:var(--mute);font-size:12.5px}
+.pal li.on{background:rgba(255,138,61,.1);color:var(--ink)}
+.pal li.on small{color:var(--or2)}
+.pal .empty{padding:18px;color:var(--mute);text-align:center}
+
+/* responsive */
+@media (max-width:1060px){
+  nav.links{display:none}
+  header.top .wrap{justify-content:space-between}
+  .dgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px){
+  .holo-grid,.layers,.tour,.gs,.faq{grid-template-columns:minmax(0,1fr)}
+  .holo-grid .hs-col{order:2}
+  .screen-col{display:none}
+  .step{min-height:0;opacity:1;padding-block:26px;border-top:1px solid var(--line)}
+  .step .m{display:block}
+  .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .faq-h{position:static}
+  .pipe{grid-template-columns:minmax(0,1fr);gap:22px}
+  .rail{left:33px;right:auto;top:20px;bottom:20px;width:2px;height:auto;background:linear-gradient(rgba(56,212,248,.2),rgba(255,138,61,.2))}
+  .rail i{left:0;top:-20%;width:100%;height:20%;background:linear-gradient(transparent,#fff,transparent);animation-name:runv}
+  .st{display:grid;grid-template-columns:68px minmax(0,1fr);gap:0 18px;text-align:left;align-items:center}
+  .st .node{margin:0;grid-row:span 2}
+  .st h3{margin:0;align-self:end}
+  .st p{align-self:start}
+  .built{grid-template-columns:minmax(0,1fr)}
+  .hint{display:none}
+}
+@keyframes runv{to{top:100%}}
+@media (max-width:760px){
+  .hero{align-items:start;min-height:0}
+  .hero-copy{padding-top:96px;padding-bottom:min(118vw,520px)}
+  h1{margin-top:18px}
+  .call:not(.c0){display:none}
+  .lp ul{grid-template-columns:minmax(0,1fr)}
+  .dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kbtn span{display:none}
+}
+@media (max-width:600px){
+  .pgrid{grid-template-columns:minmax(0,1fr)}
+  .vt{font-size:14px}
+  .vt th,.vt td{padding:12px 12px}
+  .vt td:first-child{width:34%}
+  .views[data-v=std] .a,.views[data-v=adm] .s{display:none}
+  .seg button{padding:10px 14px;font-size:14px}
+  .stack3d{height:380px}
+  .stat{padding:20px 16px}
+  .btn{padding:12px 18px}
+  .call .lb{left:auto;right:30px;top:-70px}
+  .call .ln{transform:rotate(-140deg);width:44px}
+}
+@media (max-width:420px){
+  .dgrid{grid-template-columns:minmax(0,1fr)}
+  .kgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  html.js .rv{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
+<div class="prog" id="prog"></div>
 
-<header class="top">
+<header class="top" id="top">
   <div class="wrap">
-    <a class="logo" href="#"><span class="mark">◆</span> Advanced TaskManager</a>
-    <nav class="links">
+    <a class="logo" href="#"><span class="mk"><i></i></span>Advanced TaskManager</a>
+    <nav class="links" id="navlinks">
       <a href="#views">Two views</a>
       <a href="#features">Features</a>
       <a href="#tour">Tour</a>
       <a href="#how">How it works</a>
-      <a href="#privacy">Privacy &amp; safety</a>
+      <a href="#privacy">Privacy</a>
       <a href="#get">Get started</a>
       <a href="#faq">FAQ</a>
-      <a href="#docs">Docs</a>
       <a href="https://github.com/toolsbyjs/Advanced-task-manager">GitHub</a>
     </nav>
-    <button class="toggle" id="themeBtn" title="Switch light/dark">◐ Theme</button>
+    <button class="kbtn" id="palBtn" type="button" aria-label="Open the command palette"><span>Jump to…</span><kbd>Ctrl K</kbd></button>
   </div>
 </header>
 
 <main>
-  <div class="hero wrap">
-    <h1>See <span>every detail</span><br>of your Windows PC</h1>
-    <p class="lead">Advanced TaskManager is a fast, private task manager written in Rust. It shows what the built-in Task Manager hides — threads, memory maps, handles, drivers, live system events — and explains it in plain language, with a health score, bottleneck detection and automation.</p>
-    <div class="cta">
-      <a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest">Download for Windows</a>
-      <a class="btn ghost" href="#tour">Take the tour</a>
+  <!-- HERO -->
+  <div class="hero" id="hero">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="hero-copy">
+      <div class="in">
+        <a class="ver" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><b>v0.2.0</b>Free and open source · MIT</a>
+        <h1><span class="sheen">See every detail</span><br>of your Windows PC</h1>
+        <p class="lead">A fast, private task manager written in Rust. It shows what the built-in Task Manager hides (threads, memory maps, handles, drivers, live system events) and explains it in plain language, with a health score, bottleneck detection and automation.</p>
+        <div class="cta">
+          <a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download for Windows</a>
+          <a class="btn ghost" href="#tour">Take the tour</a>
+        </div>
+        <div class="chips">
+          <span class="chip">Windows 10 &amp; 11</span>
+          <span class="chip">Rust + egui</span>
+          <span class="chip">No installer, no service</span>
+          <span class="chip">Zero telemetry</span>
+        </div>
+      </div>
     </div>
-    <div class="badges">
-      <span class="badge">Windows 10 &amp; 11</span>
-      <span class="badge">Rust + egui</span>
-      <span class="badge">No installer, no service</span>
-      <span class="badge">Zero telemetry</span>
-      <span class="badge">MIT licence</span>
-    </div>
-    <div class="shot" data-zoom><img src="../images/dashboard.png" alt="Advanced TaskManager dashboard showing CPU, memory, disk, network and GPU tiles, health score and top processes"></div>
+    <div class="call c0" id="c0"><i class="ln"></i><i class="dot"></i><div class="lb"><b id="coreN">— logical processors</b>reported by your browser · click the chip</div></div>
+    <div class="call c1 o" id="c1"><i class="ln"></i><i class="dot"></i><div class="lb"><b>1 kernel query / s</b>every process and thread at once</div></div>
+    <div class="call c2 l" id="c2"><i class="ln"></i><i class="dot"></i><div class="lb"><b>≈ 12 ms per second</b>monitor cost on one core</div></div>
+    <div class="hint"><i></i>Live 3D: move to tilt, click the chip to load every core</div>
   </div>
 
-  <section>
-    <div class="wrap">
-      <div class="grid g4">
-        <div class="card stat"><b>44</b><span>process columns to choose from</span></div>
-        <div class="card stat"><b>46</b><span>pages across six areas</span></div>
-        <div class="card stat"><b>~12 ms</b><span>monitor cost per second (one core)</span></div>
-        <div class="card stat"><b>0</b><span>bytes sent off your PC</span></div>
+  <!-- STATS -->
+  <div class="wrap">
+    <div class="stats rv">
+      <div class="stat"><b data-count="44">44</b><span>process columns to choose from</span></div>
+      <div class="stat"><b data-count="46">46</b><span>pages across six areas</span></div>
+      <div class="stat"><b><span data-count="12">12</span><small>ms</small></b><span>monitor cost per second, one core (about)</span></div>
+      <div class="stat"><b data-count="0">0</b><span>bytes sent off your PC</span></div>
+    </div>
+  </div>
+
+  <!-- HOLO MONITOR -->
+  <section class="holo" id="overview">
+    <div class="wrap holo-grid">
+      <div class="hs-col rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>System overview</div>
+        <h2>Your whole PC on one screen</h2>
+        <p class="sub" style="margin-bottom:22px">Pick a point on the screen to see what it does.</p>
+        <ul class="hs-list" id="hsList">
+          <li><button type="button" data-h="0"><b>Five live tiles</b>CPU, memory, disk, network and GPU. Click one for its full page.</button></li>
+          <li><button type="button" data-h="1"><b>One health score</b>Load, memory, disk activity, free space, temperature, alerts and uptime, weighed into one number.</button></li>
+          <li><button type="button" data-h="2"><b>What's slowing things down</b>Names the bottleneck and the processes behind it.</button></li>
+          <li><button type="button" data-h="3"><b>Command palette</b>Jump to any page, process or action with Ctrl+K.</button></li>
+          <li><button type="button" data-h="4"><b>Standard or Admin view</b>One click restarts the app as administrator for the deepest details.</button></li>
+          <li><button type="button" data-h="5"><b>Linked live charts</b>Two minutes of CPU, memory, disk and network. Click a moment to open it.</button></li>
+        </ul>
+      </div>
+      <div class="mon rv" id="mon">
+        <div class="mon-tilt" id="monTilt">
+          <div class="mon-frame">
+            <div class="mon-screen" id="monScreen">
+              <img src="../images/dashboard.png" alt="Advanced TaskManager system overview with CPU, memory, disk, network and GPU tiles, health score, bottlenecks and live charts" data-zoom>
+              <span class="glare"></span>
+              <button class="hs" type="button" style="--x:23.6%;--y:19%" data-h="0" aria-label="Five live tiles"></button>
+              <button class="hs" type="button" style="--x:21.4%;--y:42.6%" data-h="1" aria-label="Health score"></button>
+              <button class="hs" type="button" style="--x:57.4%;--y:42%" data-h="2" aria-label="Bottlenecks"></button>
+              <button class="hs" type="button" style="--x:46.6%;--y:3.2%" data-h="3" aria-label="Command palette"></button>
+              <button class="hs" type="button" style="--x:24.4%;--y:3.3%" data-h="4" aria-label="Standard or Admin view"></button>
+              <button class="hs" type="button" style="--x:37%;--y:74%" data-h="5" aria-label="Live charts"></button>
+            </div>
+          </div>
+        </div>
+        <div class="mon-floor"></div>
       </div>
     </div>
   </section>
 
+  <!-- TWO VIEWS -->
   <section id="views">
     <div class="wrap">
-      <h2>Two views: simple when you want it, everything when you need it</h2>
-      <p class="sub">Everyone starts in the Standard view. One click switches to the Admin view, which restarts the app as administrator through the normal Windows prompt and unlocks the deepest details and full control.</p>
-      <div class="card">
-        <table>
-          <tr><th></th><th>👤 Standard view</th><th>🛡 Admin view</th></tr>
-          <tr><td>Needs administrator rights</td><td class="n">No</td><td class="y">Yes — asked once by Windows</td></tr>
-          <tr><td>Process columns</td><td>17 everyday columns</td><td class="y">All 44 (kernel time, page faults, pools, integrity, command line…)</td></tr>
-          <tr><td>Process detail tabs</td><td>General · Performance · Network · History</td><td class="y">+ Threads · Modules · Memory map · Handles · Security token</td></tr>
-          <tr><td>Control</td><td>Your own processes</td><td class="y">Every process, service, driver, adapter and task</td></tr>
-          <tr><td>Extra pages</td><td class="n">—</td><td class="y">Process inspector · Kernel objects · Live system events (ETW)</td></tr>
-          <tr><td>Extra data</td><td class="n">—</td><td class="y">Security log · SSD wear &amp; temperature · ACPI temperatures · battery wear · boot timings</td></tr>
-        </table>
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg>Two views</div>
+        <h2>Simple when you want it, everything when you need it</h2>
+        <p class="sub">Everyone starts in the Standard view. One click switches to the Admin view, which restarts the app as administrator through the normal Windows prompt and unlocks the deepest details and full control.</p>
       </div>
-    </div>
-  </section>
-
-  <section id="features">
-    <div class="wrap">
-      <h2>Five areas, one window</h2>
-      <p class="sub">Built in five layers, from a light monitoring core to automation that acts for you.</p>
-      <div class="grid g3">
-        <div class="card"><span class="pill p-blue">Phase 1 · Monitor</span><h3>Advanced task manager core</h3>
-          <ul><li>Modern dashboard with health and bottlenecks</li><li>Process explorer: flat or tree, search, sort, 44 columns, column sets</li><li>CPU per core with kernel, DPC and interrupt time and clocks</li><li>Memory composition: in use, modified, standby, free, compressed, pools</li><li>Physical disks: active time, queue, response time</li><li>Network adapters, GPU engines and per-process GPU</li><li>Actions: end, end tree, suspend, priority, efficiency mode, affinity, dumps</li><li>Process history and system information</li></ul></div>
-        <div class="card"><span class="pill p-green">Phase 2 · Manage</span><h3>System management</h3>
-          <ul><li><b>Uninstaller</b> with leftover scan, backups and history</li><li>Windows apps, browser extensions, junk &amp; privacy cleaners, secure delete</li><li><b>Disk space analyzer</b>: folder tree, largest files, file types, duplicates and a treemap</li><li>Services: start, stop, restart, start type, dependencies</li><li>Startup apps from every location, enable/disable</li><li>Scheduled tasks with last/next run</li><li>Drivers with signatures and loaded kernel modules</li><li>Device inventory with problem codes</li><li>Power plans, settings and battery report</li><li>Network adapters, addresses, DNS, gateways</li><li>Windows security &amp; configuration</li><li>Configuration snapshots and change tracking</li></ul></div>
-        <div class="card"><span class="pill p-purple">Phase 3 · Deep</span><h3>Deep observability</h3>
-          <ul><li>Threads with state, wait reason, start address</li><li>Memory maps with protection and mapped files</li><li>Handles with names: files, keys, events, sections…</li><li>Live ETW tracing decoded field by field</li><li>Event Viewer integration</li><li>Diagnostics timeline</li><li>CSV performance recording and historical graphs</li><li>Hardware sensors and SSD health</li></ul></div>
-        <div class="card"><span class="pill p-orange">Phase 4 · Insights</span><h3>Intelligence</h3>
-          <ul><li>Bottleneck detection across every resource</li><li>Process behaviour classification</li><li>Memory, handle and thread leak candidates</li><li>Startup impact analysis and boot times</li><li>Spike-to-event correlation</li><li>Health score, HTML report and recommendations</li><li>Change impact analysis between snapshots</li></ul></div>
-        <div class="card"><span class="pill p-pink">Phase 5 · Automate</span><h3>Advanced automation</h3>
-          <ul><li>Rule engine: metric + threshold + duration → action</li><li>System profiles (Gaming, Quiet, Balanced…)</li><li>Process-specific profiles applied at every start</li><li>Alerts with acknowledgement</li><li>Scheduled monitoring</li><li>Script integrations with environment variables</li><li>Custom dashboards from 15 widgets</li></ul></div>
-        <div class="card"><span class="pill p-blue">Your way</span><h3>Fully configurable</h3>
-          <ul><li>"Graphite + Aurora" design: Aurora, Aurora Light, High contrast and five more themes, any accent colour</li><li>Zoom, text size, density, roundness</li><li>Graph fill, grid, smoothing and thickness</li><li>Favorites, foldable groups, icons-only sidebar</li><li>Hide pages you never use</li><li>Command palette <kbd>Ctrl</kbd>+<kbd>K</kbd> and shortcuts</li><li>Status bar and start-up page</li></ul></div>
+      <div class="seg rv" id="seg" role="tablist" aria-label="Choose a view">
+        <i class="knob"></i>
+        <button type="button" role="tab" aria-selected="true" data-v="std"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Standard view</button>
+        <button type="button" role="tab" aria-selected="false" data-v="adm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Admin view</button>
       </div>
-    </div>
-  </section>
-
-  <section id="tour">
-    <div class="wrap">
-      <h2>A guided tour</h2>
-      <p class="sub">Click any picture to enlarge it.</p>
-
-      <div class="tour">
-        <div class="text">
-          <h3>Dashboard — your PC at a glance</h3>
-          <ul>
-            <li>Five live tiles: CPU, memory, disk, network and GPU — click one for its full page.</li>
-            <li>A single <b>health score</b> from load, memory, disk activity, free space, temperature, alerts and uptime.</li>
-            <li><b>What's slowing things down</b> names the bottleneck and the processes behind it.</li>
-            <li>Top users of CPU, memory and disk, latest events and drive space.</li>
-            <li><b>⚙ Customize</b> chooses which sections appear; <i>My dashboards</i> lets you build your own.</li>
-          </ul>
-        </div>
-        <img src="../images/dashboard.png" alt="Dashboard" data-zoom>
-      </div>
-
-      <div class="tour rev">
-        <div class="text">
-          <h3>Processes — every detail, your columns</h3>
-          <ul>
-            <li>Search by name, PID, publisher, path, user or command line (<kbd>Ctrl</kbd>+<kbd>F</kbd>).</li>
-            <li>Tree view shows which program started which.</li>
-            <li>Heat colours highlight heavy CPU, memory, disk and GPU use.</li>
-            <li>Column sets for memory, disk, CPU, graphics, security or "who made it", and free ordering.</li>
-            <li>Right-click for every action; click for details down to threads, DLLs, memory regions, handles and the security token.</li>
-          </ul>
-        </div>
-        <img src="../images/processes.png" alt="Process explorer" data-zoom>
-      </div>
-
-      <div class="tour">
-        <div class="text">
-          <h3>Uninstaller — remove programs completely</h3>
-          <ul>
-            <li>Every installed program with size, version, date and publisher; spot what's new this week.</li>
-            <li>Normal, silent or forced uninstall, then a leftover scan of the registry, folders, app data, shortcuts and services.</li>
-            <li>Registry keys are backed up before removal; files go to the Recycle Bin; anything shared with other programs is left unticked.</li>
-            <li>Plus Windows apps, browser extensions, junk and privacy cleaners, secure delete, restore points and Windows tools.</li>
-          </ul>
-        </div>
-        <img src="../images/uninstaller.png" alt="Uninstaller program list" data-zoom>
-      </div>
-
-      <div class="tour rev">
-        <div class="text">
-          <h3>Disk space analyzer — what fills your drive?</h3>
-          <ul>
-            <li>Whole NTFS drives scanned in seconds in the Admin view by reading the drive's file table directly; any folder can be walked in the Standard view.</li>
-            <li>Folder tree with each item's share of its parent, size, space on disk and counts.</li>
-            <li>Largest files anywhere, with wildcards, include/exclude patterns and limits.</li>
-            <li>Space per file type, and duplicate files you could remove.</li>
-            <li>A zoomable colour treemap: hover for details, double-click to dive in.</li>
-            <li>Right-click to open, show in Explorer, copy the path or move to the Recycle Bin. Export everything to CSV.</li>
-          </ul>
-        </div>
-        <img src="../images/diskspace.png" alt="Disk space analyzer with folder tree and treemap" data-zoom>
-      </div>
-
-      <div class="tour">
-        <div class="text">
-          <h3>Performance — the numbers behind the graphs</h3>
-          <ul>
-            <li>Every logical processor with its clock and interrupt time.</li>
-            <li>Memory lists the way Windows sees them: modified, standby, free and compressed.</li>
-            <li>Disk response time and queue length reveal slow drives.</li>
-            <li>Network errors and discards, GPU engines and graphics memory.</li>
-            <li>Windows from one minute to one hour of history.</li>
-          </ul>
-        </div>
-        <img src="../images/performance.png" alt="Performance page" data-zoom>
-      </div>
-
-      <div class="tour rev">
-        <div class="text">
-          <h3>Health report — answers, not just numbers</h3>
-          <ul>
-            <li>Score breakdown with the reason behind each part.</li>
-            <li>Recommendations in plain language with what to do next.</li>
-            <li>Save the whole report as a web page to keep or share.</li>
-            <li>Companion pages: bottlenecks, behaviour, leak candidates, startup analysis, correlations and change impact.</li>
-          </ul>
-        </div>
-        <img src="../images/health.png" alt="Health report" data-zoom>
-      </div>
-
-      <div class="tour">
-        <div class="text">
-          <h3>Settings — make it yours</h3>
-          <ul>
-            <li>Aurora (default), Aurora Light, High contrast, Midnight, Graphite, Ocean, Forest and Light themes; modern typeface with monospaced figures.</li>
-            <li>Accent colours, zoom, text size and three densities.</li>
-            <li>Pick which pages appear, your favorites and the start-up page.</li>
-            <li>Choose bits or bytes for network speeds and how graphs look.</li>
-          </ul>
-        </div>
-        <img src="../images/settings.png" alt="Settings page" data-zoom>
-      </div>
-
-      <div class="tour rev">
-        <div class="text">
-          <h3>Light or dark — your choice</h3>
-          <ul>
-            <li>Every page follows the theme, including graphs and tables.</li>
-            <li>High contrast theme for maximum readability.</li>
-          </ul>
-        </div>
-        <img src="../images/light.png" alt="Light theme" data-zoom>
-      </div>
-    </div>
-  </section>
-
-  <section id="how">
-    <div class="wrap">
-      <h2>How it works</h2>
-      <p class="sub">Low overhead comes from asking Windows the right questions, the right number of times.</p>
-      <div class="flow">
-        <div class="card"><h3>One native call</h3><p>Every second, a single kernel query returns every process and thread with dozens of counters — no need to open each process.</p></div>
-        <div class="card"><h3>Counters</h3><p>Per-CPU times, memory lists, disk, GPU and thermal counters, network tables and connections are read alongside.</p></div>
-        <div class="card"><h3>Merge</h3><p>Rates, percentages and history are computed in one short step, then the window redraws.</p></div>
-        <div class="card"><h3>Understand</h3><p>Spikes, starts and exits go to the timeline; rules, profiles and schedules run; insights read the history.</p></div>
-        <div class="card"><h3>On demand</h3><p>Slow details — services, devices, memory maps, handles, event logs — are fetched in the background only when you open them.</p></div>
-      </div>
-      <div class="grid g2" style="margin-top:18px">
-        <div class="card"><h3>Built with</h3><ul><li><b>Rust</b> — native speed and memory safety</li><li><b>egui / eframe</b> — fast, GPU-drawn interface</li><li><b>windows-sys</b> — direct Windows API access</li><li>Windows' own tools for management data (CIM/WMI, powercfg)</li></ul></div>
-        <div class="card"><h3>Windows interfaces</h3><ul><li>Native system information and object queries</li><li>Performance Data Helper (PDH) counters</li><li>IP Helper tables for adapters and connections</li><li>Event Tracing for Windows with TDH decoding</li><li>Toolhelp, virtual-memory and token APIs</li></ul></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="privacy">
-    <div class="wrap">
-      <h2>Private and safe by design</h2>
-      <p class="sub">A tool that sees everything on your PC should tell no one about it.</p>
-      <div class="grid g3">
-        <div class="card"><div class="icon">🔒</div><h3>Nothing leaves your PC</h3><p>No telemetry, analytics, crash reports, accounts or auto-update. The app makes no network connections of its own.</p></div>
-        <div class="card"><div class="icon">🛡</div><h3>Least privilege</h3><p>Runs as a normal user until you choose the Admin view; administrator rights are requested through the standard Windows prompt.</p></div>
-        <div class="card"><div class="icon">🧹</div><h3>Leaves no trace running</h3><p>No installer, background service or driver. Close the window and everything stops. Your data stays in one folder you can delete.</p></div>
-        <div class="card"><div class="icon">✋</div><h3>You stay in control</h3><p>Changes happen only when you press a button or a rule you wrote fires. Ending processes and stopping services ask first.</p></div>
-        <div class="card"><div class="icon">🧪</div><h3>Careful native code</h3><p>Every buffer from Windows is size-checked, every handle closed, and risky lookups (like pipe names) are skipped.</p></div>
-        <div class="card"><div class="icon">📄</div><h3>Open source</h3><p>MIT licensed. Read the <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/SECURITY.md">security policy</a> and <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/PRIVACY.md">privacy policy</a>.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="get">
-    <div class="wrap">
-      <h2>Get started</h2>
-      <p class="sub">Requirements: Windows 10 (1809+) or 11, 64-bit. To build: Rust stable (MSVC) and Visual Studio Build Tools.</p>
-      <div class="card" style="margin-bottom:18px">
-        <h3>Download</h3>
-        <p>Get the latest <code>advanced_taskmanager.exe</code> from the <a href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest">releases page</a>. There's nothing to install: run the program, and remove it by deleting the file. Each release includes a SHA-256 checksum.</p>
-        <p style="margin-top:14px"><a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest">Download the latest release</a></p>
-      </div>
-      <div class="grid g2">
-        <div class="card">
-          <h3>Build from source</h3>
-<pre><code>git clone https://github.com/toolsbyjs/Advanced-task-manager.git
-cd Advanced-task-manager
-cargo build --release
-.\target\release\advanced_taskmanager.exe</code></pre>
-          <p>The app opens in the Standard view. Click <b>🛡 Admin</b> in the top bar for the Admin view.</p>
-        </div>
-        <div class="card">
-          <h3>Start-up options</h3>
-          <table>
-            <tr><td><code>--page processes</code></td><td>open a page directly</td></tr>
-            <tr><td><code>--theme Light</code></td><td>pick a theme for this run</td></tr>
-            <tr><td><code>--compact</code></td><td>icons-only sidebar</td></tr>
-            <tr><td><code>--scan D:\</code></td><td>open the disk space analyzer and scan</td></tr>
-            <tr><td><code>--screenshot shot.png</code></td><td>save a picture of the window and exit</td></tr>
+      <div class="views glass rv" id="views-t" data-v="std">
+        <div class="vt-wrap">
+          <table class="vt">
+            <tr><th></th><th class="s">Standard view</th><th class="a">Admin view</th></tr>
+            <tr><td>Administrator rights</td><td class="s">Not needed</td><td class="a">Yes, asked once by Windows</td></tr>
+            <tr><td>Process columns</td><td class="s">17 everyday columns</td><td class="a">All 44: kernel time, page faults, pools, integrity, command line…</td></tr>
+            <tr><td>Process detail tabs</td><td class="s">General, Performance, Network, History</td><td class="a">Adds Threads, Modules, Memory map, Handles, Security token</td></tr>
+            <tr><td>Control</td><td class="s">Your own processes</td><td class="a">Every process, service, driver, adapter and task</td></tr>
+            <tr><td>Extra pages</td><td class="s no">None</td><td class="a">Process inspector, Kernel objects, Live system events (ETW)</td></tr>
+            <tr><td>Extra data</td><td class="s no">None</td><td class="a">Security log, SSD wear and temperature, ACPI temperatures, battery wear, boot timings</td></tr>
           </table>
         </div>
       </div>
-      <div class="card" style="margin-top:18px">
-        <h3>Keyboard shortcuts</h3>
-        <div class="grid g4" style="margin-top:10px">
-          <div><kbd>Ctrl</kbd>+<kbd>K</kbd> command palette</div>
-          <div><kbd>Ctrl</kbd>+<kbd>F</kbd> search processes</div>
-          <div><kbd>Ctrl</kbd>+<kbd>P</kbd> pause / resume</div>
-          <div><kbd>Ctrl</kbd>+<kbd>B</kbd> sidebar</div>
-          <div><kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> favorites</div>
-          <div><kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>−</kbd>/<kbd>0</kbd> zoom</div>
-          <div><kbd>Delete</kbd> end selected process</div>
-          <div><kbd>F1</kbd> all shortcuts</div>
+    </div>
+  </section>
+
+  <!-- FIVE LAYERS -->
+  <section id="features">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Features</div>
+        <h2>Five layers, one window</h2>
+        <p class="sub">Built from a light monitoring core up to automation that acts for you. Pick a layer.</p>
+      </div>
+      <div class="layers">
+        <div class="stack3d rv" id="stack" aria-hidden="true">
+          <div class="stage">
+            <div class="plane" style="--i:0;--c:var(--cy)" data-l="0"><em>L1</em><span>Monitor</span></div>
+            <div class="plane" style="--i:1;--c:var(--gr)" data-l="1"><em>L2</em><span>Manage</span></div>
+            <div class="plane" style="--i:2;--c:var(--vi)" data-l="2"><em>L3</em><span>Deep</span></div>
+            <div class="plane" style="--i:3;--c:var(--or)" data-l="3"><em>L4</em><span>Insights</span></div>
+            <div class="plane" style="--i:4;--c:var(--pk)" data-l="4"><em>L5</em><span>Automate</span></div>
+          </div>
+        </div>
+        <div class="rv">
+          <div class="lt" id="lt" role="tablist" aria-label="Feature layers">
+            <button type="button" role="tab" data-l="0" style="--c:var(--cy)"><i></i>Monitor</button>
+            <button type="button" role="tab" data-l="1" style="--c:var(--gr)"><i></i>Manage</button>
+            <button type="button" role="tab" data-l="2" style="--c:var(--vi)"><i></i>Deep</button>
+            <button type="button" role="tab" data-l="3" style="--c:var(--or)"><i></i>Insights</button>
+            <button type="button" role="tab" data-l="4" style="--c:var(--pk)"><i></i>Automate</button>
+            <button type="button" role="tab" data-l="5" style="--c:var(--ye)"><i></i>Your way</button>
+          </div>
+          <article class="lp glass" data-l="0" style="--c:var(--cy)"><span class="tag">Layer 1 · Monitor</span><h3>Advanced task manager core</h3>
+            <ul><li>Modern dashboard with health and bottlenecks</li><li>Process explorer: flat or tree, search, sort, 44 columns, column sets</li><li>CPU per core with kernel, DPC and interrupt time and clocks</li><li>Memory composition: in use, modified, standby, free, compressed, pools</li><li>Physical disks: active time, queue, response time</li><li>Network adapters, GPU engines and per-process GPU</li><li>End, end tree, suspend, priority, efficiency mode, affinity, dumps</li><li>Process history and system information</li></ul></article>
+          <article class="lp glass" data-l="1" style="--c:var(--gr)"><span class="tag">Layer 2 · Manage</span><h3>System management</h3>
+            <ul><li><b>Uninstaller</b> with leftover scan, backups and history</li><li>Windows apps, browser extensions, junk and privacy cleaners, secure delete</li><li><b>Disk space analyzer</b>: folder tree, largest files, file types, duplicates, treemap</li><li>Services: start, stop, restart, start type, dependencies</li><li>Startup apps from every location, enable or disable</li><li>Scheduled tasks with last and next run</li><li>Drivers with signatures and loaded kernel modules</li><li>Device inventory with problem codes</li><li>Power plans, settings and battery report</li><li>Network adapters, addresses, DNS, gateways</li><li>Windows security and configuration</li><li>Configuration snapshots and change tracking</li></ul></article>
+          <article class="lp glass" data-l="2" style="--c:var(--vi)"><span class="tag">Layer 3 · Deep</span><h3>Deep observability</h3>
+            <ul><li>Threads with state, wait reason, start address</li><li>Memory maps with protection and mapped files</li><li>Handles with names: files, keys, events, sections…</li><li>Live ETW tracing decoded field by field</li><li>Event Viewer integration</li><li>Diagnostics timeline</li><li>CSV performance recording and historical graphs</li><li>Hardware sensors and SSD health</li></ul></article>
+          <article class="lp glass" data-l="3" style="--c:var(--or)"><span class="tag">Layer 4 · Insights</span><h3>Intelligence</h3>
+            <ul><li>Bottleneck detection across every resource</li><li>Process behaviour classification</li><li>Memory, handle and thread leak candidates</li><li>Startup impact analysis and boot times</li><li>Spike-to-event correlation</li><li>Health score, HTML report and recommendations</li><li>Change impact analysis between snapshots</li></ul></article>
+          <article class="lp glass" data-l="4" style="--c:var(--pk)"><span class="tag">Layer 5 · Automate</span><h3>Advanced automation</h3>
+            <ul><li>Rule engine: metric + threshold + duration → action</li><li>System profiles: Gaming, Quiet, Balanced…</li><li>Process profiles applied at every start</li><li>Alerts with acknowledgement</li><li>Scheduled monitoring</li><li>Script integrations with environment variables</li><li>Custom dashboards from 15 widgets</li></ul></article>
+          <article class="lp glass" data-l="5" style="--c:var(--ye)"><span class="tag">Across every layer</span><h3>Fully configurable</h3>
+            <ul><li>"Graphite + Aurora" design: Aurora, Aurora Light, High contrast and five more themes, any accent colour</li><li>Zoom, text size, density, roundness</li><li>Graph fill, grid, smoothing and thickness</li><li>Favorites, foldable groups, icons-only sidebar</li><li>Hide pages you never use</li><li>Command palette (Ctrl+K) and shortcuts</li><li>Status bar and start-up page</li></ul></article>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="faq">
+  <!-- TOUR -->
+  <section id="tour">
     <div class="wrap">
-      <h2>Questions</h2>
-      <details><summary>Does it replace the Windows Task Manager?</summary><p>It can be used instead of it, but nothing is replaced or changed in Windows. You can keep using both.</p></details>
-      <details><summary>Why do some processes show "access denied"?</summary><p>Windows protects system processes and other users' processes. The Admin view, running as administrator, can read them.</p></details>
-      <details><summary>Does it slow my PC down?</summary><p>The monitor typically uses about 10–15 ms of one processor core per second — the exact figure is in the status bar. Slow it down further in Settings → Monitoring.</p></details>
-      <details><summary>Why are fan speeds and voltages not shown?</summary><p>Most PCs do not report them to Windows; reading them needs a vendor kernel driver, which this app deliberately does not install. Temperatures from thermal zones, battery details and NVIDIA GPU data (when NVIDIA's tools are present) are shown.</p></details>
-      <details><summary>Can I see how much internet each app uses?</summary><p>Windows doesn't count bytes per app by default. The app shows each process's connections, and the Live system events page in the Admin view shows network activity per process as it happens.</p></details>
-      <details><summary>Is the uninstaller safe?</summary><p>It runs each program's own uninstaller first, then shows every leftover before anything is removed. Registry keys are backed up and can be restored with one click, files go to the Recycle Bin, and anything another installed program also uses is left unticked.</p></details>
-      <details><summary>How fast is the disk space analyzer?</summary><p>In the Admin view a whole NTFS drive is read straight from its file table, usually in seconds. In the Standard view folders are walked with several threads — about 260,000 files took around a second in testing.</p></details>
-      <details><summary>Where are my settings?</summary><p>In <code>%APPDATA%\AdvancedTaskManager</code>, together with snapshots, recordings, reports, dumps, uninstall history and registry backups. Delete that folder to remove everything.</p></details>
-      <details><summary>Is it free?</summary><p>Yes. It is open source under the MIT licence.</p></details>
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Guided tour</div>
+        <h2>Eight screens, explained</h2>
+        <p class="sub">Scroll through. Click any screen to enlarge it.</p>
+      </div>
+      <div class="tour">
+        <div class="steps" id="steps">
+          <article class="step" data-s="0"><div class="n">01 / 08</div><h3>System overview: your PC at a glance</h3><ul>
+            <li>Five live tiles for CPU, memory, disk, network and GPU. Click one for its full page.</li>
+            <li>A single <b>health score</b> from load, memory, disk activity, free space, temperature, alerts and uptime.</li>
+            <li><b>What's slowing things down</b> names the bottleneck and the processes behind it.</li>
+            <li>Top users of CPU, memory and disk, latest events and drive space.</li>
+            <li><b>Customize</b> chooses which sections appear; <i>My dashboards</i> lets you build your own.</li></ul>
+            <img class="m" src="../images/dashboard.png" alt="System overview" loading="lazy" data-zoom></article>
+          <article class="step" data-s="1"><div class="n">02 / 08</div><h3>Processes: every detail, your columns</h3><ul>
+            <li>Search by name, PID, publisher, path, user or command line (Ctrl+F).</li>
+            <li>Tree view shows which program started which.</li>
+            <li>Heat colours highlight heavy CPU, memory, disk and GPU use.</li>
+            <li>Column sets for memory, disk, CPU, graphics, security or "who made it", in any order.</li>
+            <li>Right-click for every action; click for details down to threads, DLLs, memory regions, handles and the security token.</li></ul>
+            <img class="m" src="../images/processes.png" alt="Process explorer" loading="lazy" data-zoom></article>
+          <article class="step" data-s="2"><div class="n">03 / 08</div><h3>Uninstaller: remove programs completely</h3><ul>
+            <li>Every installed program with size, version, date and publisher; spot what's new this week.</li>
+            <li>Normal, silent or forced removal, then a leftover scan of the registry, folders, app data, shortcuts and services.</li>
+            <li>Registry keys are backed up first; files go to the Recycle Bin; anything shared with other programs is left unticked.</li>
+            <li>Plus Windows apps, browser extensions, junk and privacy cleaners, secure delete, restore points and Windows tools.</li></ul>
+            <img class="m" src="../images/uninstaller.png" alt="Uninstaller program list" loading="lazy" data-zoom></article>
+          <article class="step" data-s="3"><div class="n">04 / 08</div><h3>Disk space analyzer: what fills your drive?</h3><ul>
+            <li>Whole NTFS drives scanned in seconds in the Admin view by reading the drive's file table directly.</li>
+            <li>Folder tree with each item's share of its parent, size, space on disk and counts.</li>
+            <li>Largest files anywhere, with wildcards, include and exclude patterns and limits.</li>
+            <li>Space per file type, and duplicate files you could remove.</li>
+            <li>A zoomable colour treemap: hover for details, double-click to dive in. Export everything to CSV.</li></ul>
+            <img class="m" src="../images/diskspace.png" alt="Disk space analyzer with folder tree and treemap" loading="lazy" data-zoom></article>
+          <article class="step" data-s="4"><div class="n">05 / 08</div><h3>Performance: the numbers behind the graphs</h3><ul>
+            <li>Every logical processor with its clock and interrupt time, plus a per-core heatmap.</li>
+            <li>Memory lists the way Windows sees them: modified, standby, free and compressed.</li>
+            <li>Disk response time, IOPS and queue length reveal slow drives.</li>
+            <li>Network errors and discards, GPU engines and graphics memory.</li>
+            <li>One time window from one minute to one hour, shared by every chart.</li></ul>
+            <img class="m" src="../images/performance.png" alt="Performance page" loading="lazy" data-zoom></article>
+          <article class="step" data-s="5"><div class="n">06 / 08</div><h3>Health report: answers, not just numbers</h3><ul>
+            <li>Score breakdown with the reason behind each part.</li>
+            <li>Recommendations in plain language with what to do next.</li>
+            <li>Save the whole report as a web page to keep or share.</li>
+            <li>Companion pages: bottlenecks, behaviour, leak candidates, startup analysis, correlations and change impact.</li></ul>
+            <img class="m" src="../images/health.png" alt="Health report" loading="lazy" data-zoom></article>
+          <article class="step" data-s="6"><div class="n">07 / 08</div><h3>Settings: make it yours</h3><ul>
+            <li>Aurora, Aurora Light, High contrast, Midnight, Graphite, Ocean, Forest and Light themes.</li>
+            <li>Accent colours, zoom, text size and three densities.</li>
+            <li>Pick which pages appear, your favorites and the start-up page.</li>
+            <li>Bits or bytes for network speeds, and how graphs look.</li></ul>
+            <img class="m" src="../images/settings.png" alt="Settings page" loading="lazy" data-zoom></article>
+          <article class="step" data-s="7"><div class="n">08 / 08</div><h3>Light or dark: your choice</h3><ul>
+            <li>Every page follows the theme, including graphs and tables.</li>
+            <li>High contrast theme for maximum readability.</li></ul>
+            <img class="m" src="../images/light.png" alt="Light theme" loading="lazy" data-zoom></article>
+        </div>
+        <div class="screen-col">
+          <div class="screen-sticky">
+            <div class="screen3d" id="screen3d">
+              <div class="mon-frame">
+                <div class="mon-screen" id="tourScreen">
+                  <img class="on" src="../images/dashboard.png" alt="System overview" data-zoom>
+                  <img src="../images/processes.png" alt="Process explorer" loading="lazy" data-zoom>
+                  <img src="../images/uninstaller.png" alt="Uninstaller" loading="lazy" data-zoom>
+                  <img src="../images/diskspace.png" alt="Disk space analyzer" loading="lazy" data-zoom>
+                  <img src="../images/performance.png" alt="Performance" loading="lazy" data-zoom>
+                  <img src="../images/health.png" alt="Health report" loading="lazy" data-zoom>
+                  <img src="../images/settings.png" alt="Settings" loading="lazy" data-zoom>
+                  <img src="../images/light.png" alt="Light theme" loading="lazy" data-zoom>
+                  <span class="glare"></span>
+                </div>
+              </div>
+            </div>
+            <div class="sdots" id="sdots"></div>
+            <div class="scap" id="scap">System overview</div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
+  <!-- HOW IT WORKS -->
+  <section id="how">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>How it works</div>
+        <h2>Low overhead, by asking Windows the right questions</h2>
+        <p class="sub">The right questions, the right number of times. One pulse a second runs through five stages.</p>
+      </div>
+      <div class="pipe rv">
+        <div class="rail"><i></i></div>
+        <div class="st" style="--d:.45s"><div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></div><h3>One native call</h3><p>Every second, one kernel query returns every process and thread with dozens of counters, with no need to open each process.</p></div>
+        <div class="st" style="--d:1.45s"><div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Counters</h3><p>Per-CPU times, memory lists, disk, GPU and thermal counters, network tables and connections are read alongside.</p></div>
+        <div class="st" style="--d:2.45s"><div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3v6a6 6 0 006 6h6M18 15l-3-3M18 15l-3 3M6 21v-4"/></svg></div><h3>Merge</h3><p>Rates, percentages and history are computed in one short step, then the window redraws.</p></div>
+        <div class="st" style="--d:3.45s"><div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div><h3>Understand</h3><p>Spikes, starts and exits go to the timeline; rules, profiles and schedules run; insights read the history.</p></div>
+        <div class="st" style="--d:4.45s"><div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>On demand</h3><p>Slow details (services, devices, memory maps, handles, event logs) are fetched in the background only when you open them.</p></div>
+      </div>
+      <div class="built">
+        <div class="glass rv"><h3>Built with</h3><ul><li><b>Rust</b>: native speed and memory safety</li><li><b>egui / eframe</b>: fast, GPU-drawn interface</li><li><b>windows-sys</b>: direct Windows API access</li><li>Windows' own tools for management data (CIM/WMI, powercfg)</li></ul></div>
+        <div class="glass rv"><h3>Windows interfaces</h3><ul><li>Native system information and object queries</li><li>Performance Data Helper (PDH) counters</li><li>IP Helper tables for adapters and connections</li><li>Event Tracing for Windows with TDH decoding</li><li>Toolhelp, virtual-memory and token APIs</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIVACY -->
+  <section id="privacy">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Privacy and safety</div>
+        <h2>A tool that sees everything should tell no one</h2>
+        <p class="sub">Private and safe by design. This page follows the same rule: it loads nothing from anyone else.</p>
+      </div>
+      <div class="pgrid">
+        <div class="spot rv" data-tilt><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div><h3>Nothing leaves your PC</h3><p>No telemetry, analytics, crash reports, accounts or auto-update. The app makes no network connections of its own.</p></div>
+        <div class="spot rv" data-tilt><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg></div><h3>Least privilege</h3><p>Runs as a normal user until you choose the Admin view; administrator rights are requested through the standard Windows prompt.</p></div>
+        <div class="spot rv" data-tilt><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9M6.4 6.6a8 8 0 1011.2 0"/></svg></div><h3>Leaves no trace running</h3><p>No installer, background service or driver. Close the window and everything stops. Your data stays in one folder you can delete.</p></div>
+        <div class="spot rv" data-tilt><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><h3>You stay in control</h3><p>Changes happen only when you press a button or a rule you wrote fires. Ending processes and stopping services ask first.</p></div>
+        <div class="spot rv" data-tilt><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></div><h3>Careful native code</h3><p>Every buffer from Windows is size-checked, every handle closed, and risky lookups (like pipe names) are skipped.</p></div>
+        <div class="spot rv" data-tilt><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10c0 4-6 3-11 6"/></svg></div><h3>Open source</h3><p>MIT licensed. Read the <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/SECURITY.md">security policy</a> and <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/PRIVACY.md">privacy policy</a>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GET STARTED -->
+  <section id="get">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>Get started</div>
+        <h2>Running in under a minute</h2>
+        <p class="sub">Windows 10 (1809+) or 11, 64-bit. To build from source: Rust stable (MSVC) and Visual Studio Build Tools.</p>
+      </div>
+      <div class="gs">
+        <div class="term rv">
+          <div class="term-bar"><span class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 7l5 5-5 5M12 17h7"/></svg>PowerShell</span><span class="sp"></span><button class="copy" id="copyBtn" type="button">Copy</button></div>
+<pre id="termPre"><span class="cm"># Build from source</span>
+<span class="pr">PS&gt;</span> git clone https://github.com/toolsbyjs/Advanced-task-manager.git
+<span class="pr">PS&gt;</span> cd Advanced-task-manager
+<span class="pr">PS&gt;</span> cargo build --release
+<span class="pr">PS&gt;</span> .\target\release\advanced_taskmanager.exe
+<span class="ok">Opens in the Standard view. Click Admin in the top bar for the Admin view.</span></pre>
+        </div>
+        <div class="glass dl rv">
+          <h3>Download</h3>
+          <p>Get <code>advanced_taskmanager.exe</code> from the releases page. There's nothing to install: run the program, and remove it by deleting the file. Each release includes a SHA-256 checksum.</p>
+          <div><a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download the latest release</a></div>
+          <div class="opts-wrap">
+            <table class="opts">
+              <tr><td><code>--page processes</code></td><td>open a page directly</td></tr>
+              <tr><td><code>--theme aurora-light</code></td><td>pick a theme for this run</td></tr>
+              <tr><td><code>--compact</code></td><td>icons-only sidebar</td></tr>
+              <tr><td><code>--scan D:\</code></td><td>open the disk space analyzer and scan</td></tr>
+              <tr><td><code>--screenshot shot.png</code></td><td>save a picture of the window and exit</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="glass keys rv">
+        <h3>Keyboard shortcuts</h3>
+        <p>Press them here: the keys light up. Ctrl+K opens this page's own command palette.</p>
+        <div class="kgrid" id="kgrid">
+          <div class="kc"><span class="ks"><span class="key" data-k="Control">Ctrl</span>+<span class="key" data-k="k">K</span></span>Command palette</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="Control">Ctrl</span>+<span class="key" data-k="f">F</span></span>Search processes</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="Control">Ctrl</span>+<span class="key" data-k="p">P</span></span>Pause or resume</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="Control">Ctrl</span>+<span class="key" data-k="b">B</span></span>Sidebar</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="Control">Ctrl</span>+<span class="key" data-k="digit">1…9</span></span>Favorite pages</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="Control">Ctrl</span>+<span class="key" data-k="+">+</span><span class="key" data-k="-">−</span><span class="key" data-k="0">0</span></span>Zoom</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="Delete">Delete</span></span>End selected process (asks first)</div>
+          <div class="kc"><span class="ks"><span class="key" data-k="F1">F1</span><span class="key" data-k="Escape">Esc</span></span>All shortcuts · close dialogs</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="wrap faq">
+      <div class="faq-h rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg>Questions</div>
+        <h2>Good to know</h2>
+        <p class="sub">Still curious? The <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/USER_GUIDE.md">user guide</a> explains every page.</p>
+      </div>
+      <div class="rv">
+        <details><summary>Does it replace the Windows Task Manager?<i></i></summary><p>It can be used instead of it, but nothing is replaced or changed in Windows. You can keep using both.</p></details>
+        <details><summary>Why do some processes show "access denied"?<i></i></summary><p>Windows protects system processes and other users' processes. The Admin view, running as administrator, can read them.</p></details>
+        <details><summary>Does it slow my PC down?<i></i></summary><p>The monitor typically uses about 10–15 ms of one processor core per second; the exact figure is in the status bar. Slow it down further in Settings → Monitoring.</p></details>
+        <details><summary>Why are fan speeds and voltages not shown?<i></i></summary><p>Most PCs do not report them to Windows; reading them needs a vendor kernel driver, which this app deliberately does not install. Temperatures from thermal zones, battery details and NVIDIA GPU data (when NVIDIA's tools are present) are shown.</p></details>
+        <details><summary>Can I see how much internet each app uses?<i></i></summary><p>Windows doesn't count bytes per app by default. The app shows each process's connections, and the Live system events page in the Admin view shows network activity per process as it happens.</p></details>
+        <details><summary>Is the uninstaller safe?<i></i></summary><p>It runs each program's own uninstaller first and waits for it and any helper it starts to finish, then checks the program is really gone before showing leftovers. Registry keys are backed up and can be restored with one click, files go to the Recycle Bin, and anything another installed program also uses is left unticked.</p></details>
+        <details><summary>How fast is the disk space analyzer?<i></i></summary><p>In the Admin view a whole NTFS drive is read straight from its file table, usually in seconds. In the Standard view folders are walked with several threads: about 260,000 files took around a second in testing.</p></details>
+        <details><summary>Where are my settings?<i></i></summary><p>In <code>%APPDATA%\AdvancedTaskManager</code>, together with snapshots, recordings, reports, dumps, uninstall history and registry backups. Delete that folder to remove everything.</p></details>
+        <details><summary>Is it free?<i></i></summary><p>Yes. It is open source under the MIT licence.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOCS -->
   <section id="docs">
     <div class="wrap">
-      <h2>Documentation</h2>
-      <p class="sub">All documentation is in the <a href="https://github.com/toolsbyjs/Advanced-task-manager">GitHub repository</a>.</p>
-      <div class="grid g3">
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/README.md"><h3>README</h3><p>Overview, quick start and links.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/USER_GUIDE.md"><h3>User guide</h3><p>Every page explained, safety nets and FAQ.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/FEATURES.md"><h3>Feature reference</h3><p>All 46 pages on one page.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/DEVELOPER_GUIDE.md"><h3>Developer guide</h3><p>Build, debug and extend the app.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/ARCHITECTURE.md"><h3>Architecture</h3><p>Sampler, Windows readers and UI.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CONTRIBUTING.md"><h3>Contributing</h3><p>How to propose changes.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CODE_OF_CONDUCT.md"><h3>Code of conduct</h3><p>How we treat each other.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/SECURITY.md"><h3>Security policy</h3><p>Reporting and safety design.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/PRIVACY.md"><h3>Privacy policy</h3><p>What is read and stored.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CHANGELOG.md"><h3>Changelog</h3><p>What changed in each version.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/THIRD_PARTY_NOTICES.md"><h3>Third-party notices</h3><p>Libraries and their licences.</p></a>
-        <a class="card" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/LICENSE"><h3>Licence</h3><p>MIT.</p></a>
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Documentation</div>
+        <h2>Everything is written down</h2>
+        <p class="sub">All documentation lives in the <a href="https://github.com/toolsbyjs/Advanced-task-manager">GitHub repository</a>.</p>
+      </div>
+      <div class="dgrid rv">
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/README.md"><h3>README</h3><p>Overview, quick start and links.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/USER_GUIDE.md"><h3>User guide</h3><p>Every page explained, safety nets and FAQ.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/FEATURES.md"><h3>Feature reference</h3><p>All 46 pages on one page.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/DEVELOPER_GUIDE.md"><h3>Developer guide</h3><p>Build, debug and extend the app.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/ARCHITECTURE.md"><h3>Architecture</h3><p>Sampler, Windows readers and UI.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CONTRIBUTING.md"><h3>Contributing</h3><p>How to propose changes.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CODE_OF_CONDUCT.md"><h3>Code of conduct</h3><p>How we treat each other.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/SECURITY.md"><h3>Security policy</h3><p>Reporting and safety design.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/PRIVACY.md"><h3>Privacy policy</h3><p>What is read and stored.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CHANGELOG.md"><h3>Changelog</h3><p>What changed in each version.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/THIRD_PARTY_NOTICES.md"><h3>Third-party notices</h3><p>Libraries and their licences.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/LICENSE"><h3>Licence</h3><p>MIT.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final">
+    <div class="wrap rv">
+      <div class="core" aria-hidden="true"></div>
+      <h2>Look inside your PC today</h2>
+      <p class="sub">One small program. No installer, no background service, no telemetry. Free forever.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download for Windows</a>
+        <a class="btn ghost" href="https://github.com/toolsbyjs/Advanced-task-manager">Star on GitHub</a>
       </div>
     </div>
   </section>
@@ -411,33 +802,418 @@ cargo build --release
 
 <footer>
   <div class="wrap cols">
-    <div><b>Advanced TaskManager</b><br>See every detail of your Windows PC.<br>© 2026 Advanced TaskManager contributors · MIT licence</div>
+    <div><b style="color:var(--ink)">Advanced TaskManager</b><br>See every detail of your Windows PC.<br>© 2026 Advanced TaskManager contributors · MIT licence</div>
+    <nav><a href="https://github.com/toolsbyjs/Advanced-task-manager">GitHub</a><a href="https://github.com/toolsbyjs/Advanced-task-manager/releases">Releases</a><a href="https://github.com/toolsbyjs/Advanced-task-manager/issues">Issues</a><a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/PRIVACY.md">Privacy</a></nav>
     <div>Windows is a trademark of Microsoft Corporation.<br>This project is independent and not affiliated with Microsoft.</div>
   </div>
 </footer>
 
-<div class="lightbox" id="lightbox"><img alt=""></div>
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Enlarged picture"><img alt=""></div>
+
+<div class="pal" id="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="pal-box">
+    <div class="pal-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="palIn" type="text" placeholder="Search sections and actions…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul id="palList"></ul>
+  </div>
+</div>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 R;uniform float T;uniform vec3 CAM;uniform vec2 SH;uniform float FL;
+uniform vec2 GRID;uniform float NC;uniform float L[64];uniform float HEAT;
+const vec3 BMIN=vec3(-1.16,0.,-1.16),BMAX=vec3(1.16,.2,1.16);
+float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float sdRB(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+vec3 capLocal(vec3 p){vec3 q=p;q.xz=abs(q.xz);if(q.z>q.x)q.xz=q.zx;float k=clamp(round(q.z/.16),0.,4.);return vec3(q.x-.93,p.y-.118,q.z-k*.16);}
+vec2 map(vec3 p){
+  vec2 r=vec2(sdRB(p-vec3(0.,.05,0.),vec3(1.1,.05,1.1),.035),1.);
+  float d=sdRB(p-vec3(0.,.13,0.),vec3(.64,.03,.64),.012);if(d<r.x)r=vec2(d,2.);
+  float c=sdRB(capLocal(p),vec3(.05,.018,.03),.007);if(c<r.x)r=vec2(c,3.);
+  return r;}
+vec2 box(vec3 ro,vec3 rd){vec3 iv=1./rd;vec3 t0=(BMIN-ro)*iv,t1=(BMAX-ro)*iv;vec3 a=min(t0,t1),b=max(t0,t1);return vec2(max(max(a.x,a.y),a.z),min(min(b.x,b.y),b.z));}
+vec3 nrm(vec3 p){vec2 e=vec2(.0007,-.0007);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
+float shadow(vec3 ro,vec3 rd){vec2 b=box(ro,rd);if(b.x>b.y||b.y<0.)return 1.;float res=1.,t=max(b.x,.004);
+  for(int i=0;i<40;i++){float h=map(ro+rd*t).x;res=min(res,12.*h/t);t+=clamp(h,.008,.15);if(res<.003||t>b.y)break;}return clamp(res,0.,1.);}
+float ao(vec3 p,vec3 n){float o=0.,s=1.;for(int i=1;i<=4;i++){float h=.02*float(i);o+=(h-map(p+n*h).x)*s;s*=.65;}return clamp(1.-o*9.,0.,1.);}
+vec3 heat(float x){vec3 c=mix(vec3(.04,.2,.5),vec3(.1,.75,1.),smoothstep(0.,.35,x));c=mix(c,vec3(.62,.38,1.),smoothstep(.35,.6,x));
+  c=mix(c,vec3(1.,.45,.12),smoothstep(.6,.85,x));return mix(c,vec3(1.,.86,.62),smoothstep(.9,1.,x));}
+vec3 env(vec3 d,float r){
+  vec3 c=mix(vec3(.006,.007,.01),vec3(.03,.034,.044),smoothstep(-.2,.7,d.y));
+  if(d.y>0.){vec2 q=d.xz/d.y;float w=.03+.5*r;
+    c+=vec3(1.,.97,.92)*2.4*(1.-smoothstep(.55,.55+w,abs(q.x-.25)))*(1.-smoothstep(1.1,1.1+w,abs(q.y+.15)));}
+  c+=vec3(1.,.48,.18)*1.8*smoothstep(.86-.3*r,1.,dot(d,normalize(vec3(-.9,.28,-.45))));
+  c+=vec3(.2,.7,1.)*1.4*smoothstep(.86-.3*r,1.,dot(d,normalize(vec3(.95,.3,-.25))));
+  return c;}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y-SH;
+  vec3 ta=vec3(0.,.08,0.);
+  vec3 ro=ta+CAM.z*vec3(cos(CAM.y)*sin(CAM.x),sin(CAM.y),cos(CAM.y)*cos(CAM.x));
+  vec3 fw=normalize(ta-ro),rt=normalize(cross(fw,vec3(0,1,0))),up=cross(rt,fw);
+  vec3 rd=normalize(uv.x*rt+uv.y*up+FL*fw);
+  float t=1e9,id=-1.;
+  vec2 bb=box(ro,rd);
+  if(bb.x<bb.y&&bb.y>0.){float tt=max(bb.x,0.);
+    for(int i=0;i<96;i++){vec2 m=map(ro+rd*tt);if(m.x<.00035*tt){t=tt;id=m.y;break;}tt+=m.x;if(tt>bb.y)break;}}
+  if(id<0.&&rd.y<0.){t=-ro.y/rd.y;id=0.;}
+  vec3 col=vec3(0.);float fade=0.;
+  vec3 KEY=vec3(1.,.95,.88)*1.7;vec3 Ld=normalize(vec3(-.45,.85,.3));
+  if(id>=0.){
+    vec3 p=ro+rd*t;
+    vec3 n=id==0.?vec3(0,1,0):nrm(p);
+    vec3 alb=vec3(.02);vec3 F0=vec3(.04);float rough=.5;vec3 emi=vec3(0.);float occ=1.;
+    float sh=shadow(p+n*.003,Ld);
+    vec2 a=abs(p.xz);
+    if(id==0.){
+      // motherboard: solder mask, fan-out traces, vias, silkscreen
+      alb=vec3(.011,.015,.019)*(.9+.2*h1(floor(p.xz*180.)));rough=.42;F0=vec3(.045);
+      bool sx=a.x>=a.y;float major=sx?a.x:a.y;float minor=sx?p.z:p.x;float side=sx?(p.x>0.?0.:1.):(p.z>0.?2.:3.);
+      if(major>1.15&&abs(minor)<1.){
+        float sp=.068;float along=major-1.15;float cell=floor(minor/sp);float f=minor/sp-cell-.5;float dd=abs(f)*sp;
+        float idn=cell+side*61.;float hl=h1(vec2(idn,3.1));float len=.25+hl*hl*2.8;float w=.0095+.006*step(.82,hl);
+        float aa=fwidth(minor)*.9+1e-4;
+        float m=(1.-smoothstep(w-aa,w+aa,dd))*(1.-smoothstep(len-aa,len+aa,along));
+        float vd=length(vec2(along-len,f*sp));float via=1.-smoothstep(.02-aa,.02+aa,vd);float hole=1.-smoothstep(.008-aa,.008+aa,vd);
+        alb=mix(alb,vec3(.07,.05,.03),m);
+        alb=mix(alb,vec3(.55,.4,.18),via-hole);F0=mix(F0,vec3(.8,.6,.3),via-hole);rough=mix(rough,.3,via);
+        alb=mix(alb,vec3(0.),hole);
+        float act=step(.42,h1(vec2(idn,7.)));float g=fract(along*1.4-T*(.25+.55*h1(vec2(idn,9.)))+h1(vec2(idn,5.)));
+        float pul=pow(g,16.)*act*step(along,len);
+        vec3 pc=mix(vec3(.25,.85,1.),vec3(1.,.5,.18),step(.72,h1(vec2(idn,11.))));
+        emi+=pc*(m*pul*4.5+exp(-dd*dd/.0012)*pul*.35+via*pul*2.);
+      } else if(major>1.25){
+        vec2 c=floor(p.xz/.11);vec2 f=fract(p.xz/.11)-.5;float hv=h1(c);
+        if(hv>.86){float vd=length(f)*.11;float aa=fwidth(p.x)+1e-4;float via=1.-smoothstep(.016-aa,.016+aa,vd);alb=mix(alb,vec3(.5,.37,.17),via);F0=mix(F0,vec3(.8,.6,.3),via);}
+      }
+      float sk=abs(max(a.x,a.y)-1.2);float aa2=fwidth(sk)+1e-4;alb+=vec3(.16)*(1.-smoothstep(.003-aa2,.003+aa2,sk))*step(.12,abs(fract((p.x+p.z)*4.)-.5));
+      if(length(p.xz)<1.7)occ=ao(p,n);
+      // light spill from the hot die
+      emi+=heat(HEAT)*HEAT*.5*exp(-max(length(p.xz)-.7,0.)*2.4);
+      fade=exp(-.05*dot(p.xz,p.xz));
+    } else if(id==1.){
+      alb=vec3(.016,.026,.024);rough=.55;F0=vec3(.04);
+      if(n.y>.9){
+        float ring=max(a.x,a.y);
+        if(ring>.7&&ring<1.02){vec2 q=fract(p.xz/.052)-.5;float aa=fwidth(p.x/.052)+1e-4;float pad=1.-smoothstep(.2-aa,.2+aa,max(abs(q.x),abs(q.y)));
+          alb=mix(alb,vec3(.6,.42,.18),pad);F0=mix(F0,vec3(.95,.7,.35),pad);rough=mix(rough,.22,pad);}
+        vec2 tc=p.xz+vec2(.97,.97);if(tc.x+tc.y<.1&&tc.x>0.&&tc.y>0.){alb=vec3(.6,.42,.18);F0=vec3(.95,.7,.35);rough=.2;}
+      } else {alb*=.8+.4*step(.5,fract(p.y*90.));}
+      occ=ao(p,n);
+      emi+=heat(HEAT)*HEAT*.12*exp(-max(max(a.x,a.y)-.64,0.)*6.);
+      fade=1.;
+    } else if(id==2.){
+      alb=vec3(.012,.014,.02);rough=.1;F0=vec3(.22,.24,.28);
+      if(n.y>.9){
+        vec2 u=p.xz/.64;vec2 g=(u/.88)*.5+.5;
+        if(g.x>0.&&g.x<1.&&g.y>0.&&g.y<1.){
+          vec2 cf=g*GRID;vec2 ci=floor(cf);vec2 f=fract(cf);float idx=ci.y*GRID.x+ci.x;
+          float edge=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float aa=fwidth(cf.x)+1e-4;float inside=smoothstep(.05-aa,.05+aa,edge);
+          if(idx<NC){
+            float ld=L[int(idx)];
+            vec2 s=floor(f*vec2(7.,5.));float pat=.55+.45*h1(s+ci*7.13);
+            float cache=step(f.y,.3);pat=mix(pat,.4+.25*step(.5,fract(f.x*22.)),cache);
+            float core=inside*(1.-.45*length(f-.5));
+            emi+=heat(ld)*core*pat*(.06+3.2*ld*ld);
+            alb=mix(alb,vec3(.03,.035,.05),inside);
+          } else {alb=mix(alb,vec3(.018,.02,.03)*(.7+.6*step(.5,fract(f.y*30.))),inside);}
+        }
+        float film=dot(n,-rd);vec3 ir=.5+.5*cos(6.283*(vec3(0.,.33,.67)+film*1.6+u.x*.15));F0*=mix(vec3(1.),ir*1.4,.4);
+      }
+      occ=.85+.15*ao(p,n);fade=1.;
+    } else {
+      vec3 c=capLocal(p);float endc=step(.032,abs(c.x));
+      alb=mix(vec3(.32,.25,.17),vec3(.5),endc);F0=mix(vec3(.04),vec3(.85,.86,.88),endc);rough=mix(.6,.28,endc);occ=ao(p,n);fade=1.;
+    }
+    float ndv=clamp(dot(n,-rd),0.,1.);vec3 rf=reflect(rd,n);
+    vec3 fr=F0+(1.-F0)*pow(1.-ndv,5.)*(1.-rough*.8);
+    vec3 hv=normalize(Ld-rd);float spec=pow(max(dot(n,hv),0.),mix(600.,24.,rough))*(1.-rough*.6)*2.;
+    float metal=max(F0.r,max(F0.g,F0.b))>.5?1.:0.;
+    col=alb*(1.-metal*.85)*(max(dot(n,Ld),0.)*sh*KEY+env(n,1.)*.5)*occ
+       +env(rf,rough)*fr*mix(.4,1.,sh)*occ
+       +KEY*spec*fr*sh
+       +emi;
+  }
+  // soft bloom around the die
+  vec3 pd=vec3(0.,.16,0.)-ro;float dd=length(cross(rd,pd));if(dot(pd,rd)<0.)dd=9.;
+  col+=heat(HEAT)*(.02+.18*HEAT*HEAT)/(1.+dd*dd*14.);
+  col=aces(col*1.15);col=pow(col,vec3(1./2.2));
+  vec3 bg=vec3(7.,8.,11.)/255.;
+  col=mix(bg,col,clamp(fade,0.,1.));
+  vec2 v=gl_FragCoord.xy/R-.5;col*=1.-.35*dot(v,v);
+  col+=(h1(gl_FragCoord.xy+fract(T)*91.)-.5)/180.;
+  o=vec4(col,1.);
+}
+</script>
 
 <script>
-  // Light/dark toggle (remembered)
-  const btn = document.getElementById('themeBtn');
-  if (localStorage.getItem('atm-theme') === 'light') document.body.classList.add('light');
-  btn.addEventListener('click', () => {
-    document.body.classList.toggle('light');
-    localStorage.setItem('atm-theme', document.body.classList.contains('light') ? 'light' : 'dark');
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+
+/* ---------- nav, progress, active link ---------- */
+const top=$('#top'), prog=$('#prog');
+const navA=$$('#navlinks a[href^="#"]');
+const secs=navA.map(a=>$(a.getAttribute('href'))).filter(Boolean);
+function onScroll(){
+  const y=scrollY, h=document.documentElement.scrollHeight-innerHeight;
+  top.classList.toggle('solid',y>30);
+  prog.style.transform=`scaleX(${h>0?y/h:0})`;
+  let cur=null;for(const s of secs){if(s.getBoundingClientRect().top<innerHeight*.35)cur=s;}
+  navA.forEach(a=>a.classList.toggle('on',cur&&a.getAttribute('href')==='#'+cur.id));
+}
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* ---------- reveal + count-up ---------- */
+const revealObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revealObs.unobserve(e.target);}}),{rootMargin:'0px 0px -6% 0px'});
+$$('.rv').forEach(el=>revealObs.observe(el));
+const countObs=new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting)return;countObs.unobserve(e.target);
+  const el=e.target,to=+el.dataset.count;if(RM||!to)return;const t0=performance.now();
+  const step=t=>{const k=clamp((t-t0)/1400,0,1);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step);};requestAnimationFrame(step);
+}),{threshold:.6});
+$$('[data-count]').forEach(el=>countObs.observe(el));
+
+/* ---------- lightbox ---------- */
+const lb=$('#lightbox');
+document.addEventListener('click',e=>{
+  const z=e.target.closest('[data-zoom]');if(!z)return;
+  const img=z.tagName==='IMG'?z:$('img',z);lb.querySelector('img').src=img.currentSrc||img.src;lb.querySelector('img').alt=img.alt;lb.classList.add('open');
+});
+lb.addEventListener('click',()=>lb.classList.remove('open'));
+
+/* ---------- WebGL hero: a CPU die on a motherboard ---------- */
+const hero=$('#hero'), cv=$('#gl');
+const cores=clamp(navigator.hardwareConcurrency||8,2,64);
+$('#coreN').textContent=(navigator.hardwareConcurrency?cores:'8+')+' logical processors';
+const cols=Math.ceil(Math.sqrt(cores)), rows=Math.ceil(cores/cols);
+const loads=new Float32Array(64), seeds=[...Array(64)].map((_,i)=>[Math.random()*6.28,.3+Math.random()*.9,Math.random()*6.28,.07+Math.random()*.25]);
+let boost=0, mx=0, my=0, tmx=0, tmy=0, heroVis=true, scrollK=0;
+const calls=[$('#c0'),$('#c1'),$('#c2')], anchors=[[.22,.165,-.18],[1.75,0,.36],[-.93,.13,.64]];
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+let prog3=null,U={},q=innerWidth<760?.6:.8,W=0,H=0,cam=null;
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(s));return null;}return s;}
+if(gl){
+  const vs=sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}');
+  const fs=sh(gl.FRAGMENT_SHADER,$('#fs').textContent.trim());
+  if(vs&&fs){prog3=gl.createProgram();gl.attachShader(prog3,vs);gl.attachShader(prog3,fs);gl.linkProgram(prog3);
+    if(!gl.getProgramParameter(prog3,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(prog3));prog3=null;}}
+}
+if(!prog3){document.documentElement.classList.add('nogl');calls.forEach(c=>c.style.display='none');}
+else{
+  gl.useProgram(prog3);gl.bindVertexArray(gl.createVertexArray());
+  ['R','T','CAM','SH','FL','GRID','NC','L','HEAT'].forEach(k=>U[k]=gl.getUniformLocation(prog3,k));
+  gl.uniform2f(U.GRID,cols,rows);gl.uniform1f(U.NC,cores);
+}
+function size(){
+  W=hero.clientWidth;H=hero.clientHeight;const dpr=Math.min(devicePixelRatio||1,1.75);
+  cv.width=Math.max(2,Math.round(W*dpr*q));cv.height=Math.max(2,Math.round(H*dpr*q));
+  if(gl)gl.viewport(0,0,cv.width,cv.height);
+}
+function layout(){
+  // where on screen the chip sits, and how far the camera is, in shader units (fractions of height)
+  const asp=W/H, wide=W>760;
+  let shx,shy,dist;
+  if(wide){shx=clamp(.2*asp,.18,.5);shy=-.02;dist=clamp(5.6-asp*.6,4.1,5.2);}
+  else{const cy=H-Math.min(W*1.18,520)*.5-20;shx=0;shy=(H/2-cy)/H;dist=clamp(1.75*1.55/(.5*asp*.92),3.6,14);}
+  return{shx,shy,dist};
+}
+function camera(t){
+  const lo=layout();
+  const az=.72+Math.sin(t*.13)*.32+mx*.42, el=.6+my*.14+scrollK*.45, dist=lo.dist*(1+scrollK*.35), FL=1.6;
+  const ta=[0,.08,0],ro=[ta[0]+dist*Math.cos(el)*Math.sin(az),ta[1]+dist*Math.sin(el),ta[2]+dist*Math.cos(el)*Math.cos(az)];
+  const n=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)}, cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const fw=n([ta[0]-ro[0],ta[1]-ro[1],ta[2]-ro[2]]),rt=n(cr(fw,[0,1,0])),up=cr(rt,fw);
+  return{az,el,dist,FL,ro,fw,rt,up,shx:lo.shx,shy:lo.shy};
+}
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function project(c,P){const d=[P[0]-c.ro[0],P[1]-c.ro[1],P[2]-c.ro[2]];const z=dot3(d,c.fw);const u=dot3(d,c.rt)/z*c.FL+c.shx,v=dot3(d,c.up)/z*c.FL+c.shy;return[u*H+W/2,H/2-v*H];}
+function onChip(c,px,py){
+  const u=(px-W/2)/H-c.shx,v=(H/2-py)/H-c.shy;
+  const rd=[u*c.rt[0]+v*c.up[0]+c.FL*c.fw[0],u*c.rt[1]+v*c.up[1]+c.FL*c.fw[1],u*c.rt[2]+v*c.up[2]+c.FL*c.fw[2]];
+  if(rd[1]>=0)return false;const t=(.14-c.ro[1])/rd[1];const x=c.ro[0]+rd[0]*t,z=c.ro[2]+rd[2]*t;return Math.abs(x)<1.1&&Math.abs(z)<1.1;
+}
+function simulate(t){
+  let sum=0;
+  for(let i=0;i<cores;i++){const s=seeds[i];
+    let l=s[3]+.42*(.5+.5*Math.sin(t*s[1]+s[0]))*(.5+.5*Math.sin(t*s[1]*.37+s[2]));
+    if(Math.sin(t*.9*s[1]+s[2]*3)>.93)l+=.45;
+    l=Math.max(l,boost*(.85+.15*Math.sin(t*7+i)));loads[i]=loads[i]+(clamp(l,0,1)-loads[i])*.08;sum+=loads[i];}
+  boost=Math.max(0,boost-.0045);return sum/cores;
+}
+let last=performance.now(),ema=16,frames=0,t0=performance.now(),tFix=8;
+function frame(now){
+  if(!prog3)return;
+  const dt=now-last;last=now;
+  if(heroVis&&!document.hidden){
+    ema=ema*.95+dt*.05;frames++;
+    if(frames>90&&ema>26&&q>.42){q=Math.max(.42,q-.12);size();frames=0;}
+    mx+=(tmx-mx)*.05;my+=(tmy-my)*.05;
+    const t=RM?tFix:(now-t0)/1000;
+    const heat=simulate(t);cam=camera(t);
+    gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,t);gl.uniform3f(U.CAM,cam.az,cam.el,cam.dist);
+    gl.uniform2f(U.SH,cam.shx,cam.shy);gl.uniform1f(U.FL,cam.FL);gl.uniform1fv(U.L,loads);gl.uniform1f(U.HEAT,heat);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    anchors.forEach((P,i)=>{const[x,y]=project(cam,P);calls[i].style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;calls[i].classList.toggle('show',scrollK<.35);});
+  }
+  if(!RM)requestAnimationFrame(frame);
+}
+if(prog3){
+  size();
+  new ResizeObserver(()=>{size();if(RM)requestAnimationFrame(frame);}).observe(hero);
+  new IntersectionObserver(es=>{heroVis=es[0].isIntersecting;},{threshold:0}).observe(hero);
+  if(RM){for(let i=0;i<120;i++)simulate(tFix);}
+  requestAnimationFrame(frame);
+  hero.addEventListener('pointermove',e=>{
+    const r=hero.getBoundingClientRect();tmx=(e.clientX-r.left)/r.width*2-1;tmy=-((e.clientY-r.top)/r.height*2-1);
+    if(cam)hero.style.cursor=onChip(cam,e.clientX-r.left,e.clientY-r.top)?'pointer':'';
   });
-  // Click-to-enlarge pictures
-  const lb = document.getElementById('lightbox');
-  document.querySelectorAll('[data-zoom]').forEach(el => {
-    el.addEventListener('click', () => {
-      const img = el.tagName === 'IMG' ? el : el.querySelector('img');
-      lb.querySelector('img').src = img.src;
-      lb.querySelector('img').alt = img.alt;
-      lb.classList.add('open');
-    });
+  hero.addEventListener('pointerleave',()=>{tmx=0;tmy=0;});
+  hero.addEventListener('click',e=>{
+    if(e.target.closest('a,button')||!cam)return;const r=hero.getBoundingClientRect();
+    if(onChip(cam,e.clientX-r.left,e.clientY-r.top))boost=1;
   });
-  lb.addEventListener('click', () => lb.classList.remove('open'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+  addEventListener('scroll',()=>{scrollK=clamp(scrollY/(hero.offsetHeight||1),0,1);},{passive:true});
+}
+
+/* ---------- holo monitor: scroll tilt, glare, hotspots ---------- */
+const mon=$('#mon'),monTilt=$('#monTilt'),monScreen=$('#monScreen');
+let ty=0;
+function monScroll(){
+  if(RM)return;const r=mon.getBoundingClientRect();const k=clamp((innerHeight-r.top)/(innerHeight*.75),0,1);
+  monTilt.style.setProperty('--tx',(22*(1-k)).toFixed(2)+'deg');monTilt.style.setProperty('--ty',ty.toFixed(2)+'deg');
+}
+addEventListener('scroll',monScroll,{passive:true});monScroll();
+mon.addEventListener('pointermove',e=>{
+  const r=monScreen.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  monScreen.style.setProperty('--gx',(x*100)+'%');monScreen.style.setProperty('--gy',(y*100)+'%');
+  ty=(x-.5)*8;monScroll();
+});
+mon.addEventListener('pointerleave',()=>{ty=0;monScroll();});
+const hsBtns=$$('#hsList button'),hsDots=$$('.hs');let hsAuto=!RM,hsI=0;
+function pickHs(i){hsI=i;hsBtns.forEach(b=>b.classList.toggle('on',+b.dataset.h===i));hsDots.forEach(b=>b.classList.toggle('on',+b.dataset.h===i));}
+[...hsBtns,...hsDots].forEach(b=>{
+  b.addEventListener('mouseenter',()=>{hsAuto=false;pickHs(+b.dataset.h);});
+  b.addEventListener('focus',()=>{hsAuto=false;pickHs(+b.dataset.h);});
+  b.addEventListener('click',e=>{e.stopPropagation();hsAuto=false;pickHs(+b.dataset.h);});
+});
+pickHs(0);setInterval(()=>{if(hsAuto)pickHs((hsI+1)%hsBtns.length);},3200);
+
+/* ---------- two views switch ---------- */
+const seg=$('#seg'),vt=$('#views-t');
+$$('button',seg).forEach(b=>b.addEventListener('click',()=>{
+  const v=b.dataset.v;vt.dataset.v=v;seg.classList.toggle('adm',v==='adm');
+  $$('button',seg).forEach(x=>x.setAttribute('aria-selected',x===b));
+}));
+
+/* ---------- five layers ---------- */
+const stack=$('#stack'),planes=$$('.plane',stack),ltBtns=$$('#lt button'),lps=$$('.lp');
+function pickLayer(i){
+  ltBtns.forEach(b=>b.setAttribute('aria-selected',+b.dataset.l===i));
+  lps.forEach(p=>p.classList.toggle('on',+p.dataset.l===i));
+  planes.forEach(p=>p.classList.toggle('on',+p.dataset.l===i));
+  stack.classList.add('sel');stack.classList.toggle('all',i===5);
+}
+ltBtns.forEach(b=>b.addEventListener('click',()=>pickLayer(+b.dataset.l)));
+planes.forEach(p=>{p.addEventListener('click',()=>pickLayer(+p.dataset.l));p.addEventListener('mouseenter',()=>pickLayer(+p.dataset.l));});
+pickLayer(0);
+new IntersectionObserver(es=>es.forEach(e=>stack.classList.toggle('open',e.isIntersecting)),{threshold:.45}).observe(stack);
+if(!RM)stack.addEventListener('pointermove',e=>{
+  const r=stack.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+  $('.stage',stack).style.transform=`rotateX(${58-y*12}deg) rotateZ(${-40+x*18}deg) translateZ(calc(var(--gap) * -2.2))`;
+});
+stack.addEventListener('pointerleave',()=>{$('.stage',stack).style.transform='';});
+
+/* ---------- scrollytelling tour ---------- */
+const steps=$$('.step'),tImgs=$$('#tourScreen img'),sdots=$('#sdots'),scap=$('#scap'),s3=$('#screen3d');
+sdots.innerHTML=steps.map((s,i)=>`<button type="button" aria-label="Show screen ${i+1}"></button>`).join('');
+const dBtns=$$('button',sdots);
+function pickStep(i){
+  steps.forEach((s,j)=>s.classList.toggle('on',j===i));tImgs.forEach((im,j)=>im.classList.toggle('on',j===i));dBtns.forEach((b,j)=>b.classList.toggle('on',j===i));
+  scap.textContent=tImgs[i].alt;
+  if(!RM)s3.style.transform=`rotateY(${i%2?7:-9}deg) rotateX(4deg)`;
+}
+dBtns.forEach((b,i)=>b.addEventListener('click',()=>steps[i].scrollIntoView({behavior:RM?'auto':'smooth',block:'center'})));
+const stepObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)pickStep(+e.target.dataset.s);}),{rootMargin:'-45% 0px -45% 0px'});
+steps.forEach(s=>stepObs.observe(s));pickStep(0);
+
+/* ---------- spotlight + tilt cards ---------- */
+$$('[data-tilt]').forEach(el=>{
+  el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    el.style.setProperty('--mx',x+'px');el.style.setProperty('--my',y+'px');
+    if(!RM){el.style.setProperty('--ry',((x/r.width-.5)*8).toFixed(2)+'deg');el.style.setProperty('--rx',(-(y/r.height-.5)*8).toFixed(2)+'deg');}});
+  el.addEventListener('pointerleave',()=>{el.style.setProperty('--rx','0deg');el.style.setProperty('--ry','0deg');});
+});
+
+/* ---------- terminal: type when seen, copy ---------- */
+const pre=$('#termPre');const termHTML=pre.innerHTML;
+const cmds='git clone https://github.com/toolsbyjs/Advanced-task-manager.git\ncd Advanced-task-manager\ncargo build --release\n.\\target\\release\\advanced_taskmanager.exe';
+$('#copyBtn').addEventListener('click',async e=>{
+  try{await navigator.clipboard.writeText(cmds);e.target.textContent='Copied';}catch{e.target.textContent='Select and copy';}
+  setTimeout(()=>e.target.textContent='Copy',1600);
+});
+if(!RM){
+  const termObs=new IntersectionObserver(es=>{if(!es[0].isIntersecting)return;termObs.disconnect();
+    const tmp=document.createElement('div');tmp.innerHTML=termHTML;const nodes=[...tmp.childNodes];pre.innerHTML='';
+    const caret=document.createElement('span');caret.className='caret';pre.appendChild(caret);
+    let ni=0;
+    const next=()=>{
+      if(ni>=nodes.length){return;}
+      const nd=nodes[ni++];
+      if(nd.nodeType===3){let k=0;const txt=nd.textContent;const tn=document.createTextNode('');pre.insertBefore(tn,caret);
+        const ty=()=>{tn.textContent=txt.slice(0,++k);if(k<txt.length)setTimeout(ty,txt[k-1]==='\n'?260:14+Math.random()*26);else next();};ty();}
+      else{pre.insertBefore(nd,caret);setTimeout(next,nd.classList.contains('ok')?120:200);}
+    };
+    setTimeout(next,300);
+  },{threshold:.5});
+  termObs.observe(pre);
+}
+
+/* ---------- keycaps react to the real keyboard ---------- */
+const keyEls=$$('.key');
+function keyFor(e){const k=e.key;if(/^[1-9]$/.test(k))return'digit';if(k==='='||k==='+')return'+';return k.length===1?k.toLowerCase():k;}
+addEventListener('keydown',e=>{const k=keyFor(e);keyEls.forEach(el=>{if(el.dataset.k===k)el.classList.add('down');});});
+addEventListener('keyup',e=>{const k=keyFor(e);keyEls.forEach(el=>{if(el.dataset.k===k||(k==='Control'))el.classList.remove('down');});if(k==='Control')keyEls.forEach(el=>el.classList.remove('down'));});
+addEventListener('blur',()=>keyEls.forEach(el=>el.classList.remove('down')));
+
+/* ---------- command palette (Ctrl+K), like the app's ---------- */
+const pal=$('#pal'),palIn=$('#palIn'),palList=$('#palList');
+const items=[
+  ['Download for Windows','Action',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager/releases/latest'],
+  ['Load every core on the chip','Action',()=>{scrollTo({top:0,behavior:RM?'auto':'smooth'});boost=1;}],
+  ['System overview','Section','#overview'],['Two views: Standard and Admin','Section','#views'],['Features: five layers','Section','#features'],
+  ['Guided tour','Section','#tour'],['How it works','Section','#how'],['Privacy and safety','Section','#privacy'],
+  ['Get started','Section','#get'],['Keyboard shortcuts','Section','#kgrid'],['Questions','Section','#faq'],['Documentation','Section','#docs'],
+  ['GitHub repository','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager'],
+  ['User guide','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/USER_GUIDE.md'],
+  ['Changelog','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CHANGELOG.md']
+];
+let palSel=0,palView=items;
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderPal(){
+  const q=palIn.value.trim().toLowerCase();
+  palView=items.filter(it=>!q||it[0].toLowerCase().includes(q)||it[1].toLowerCase().includes(q));
+  palSel=clamp(palSel,0,Math.max(0,palView.length-1));
+  palList.innerHTML=palView.length?palView.map((it,i)=>`<li data-i="${i}" class="${i===palSel?'on':''}" role="option" aria-selected="${i===palSel}">${esc(it[0])}<small>${esc(it[1])}</small></li>`).join(''):'<div class="empty">No matches</div>';
+}
+function runPal(i){const it=palView[i];if(!it)return;closePal();if(typeof it[2]==='function')it[2]();else $(it[2]).scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});}
+function openPal(){pal.classList.add('open');palIn.value='';palSel=0;renderPal();setTimeout(()=>palIn.focus(),10);}
+function closePal(){pal.classList.remove('open');}
+$('#palBtn').addEventListener('click',openPal);
+pal.addEventListener('click',e=>{if(e.target===pal)closePal();const li=e.target.closest('li');if(li)runPal(+li.dataset.i);});
+palList.addEventListener('mousemove',e=>{const li=e.target.closest('li');if(li&&+li.dataset.i!==palSel){palSel=+li.dataset.i;renderPal();}});
+palIn.addEventListener('input',()=>{palSel=0;renderPal();});
+palIn.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();palSel=(palSel+1)%Math.max(1,palView.length);renderPal();}
+  else if(e.key==='ArrowUp'){e.preventDefault();palSel=(palSel-1+palView.length)%Math.max(1,palView.length);renderPal();}
+  else if(e.key==='Enter'){e.preventDefault();runPal(palSel);}
+});
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal.classList.contains('open')?closePal():openPal();}
+  else if(e.key==='Escape'){closePal();lb.classList.remove('open');}
+});
+}
 </script>
 </body>
 </html>
