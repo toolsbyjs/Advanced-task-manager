@@ -74,6 +74,7 @@ nav.links a:hover,nav.links a.on{color:var(--ink);background:rgba(255,255,255,.0
 /* HERO */
 .hero{position:relative;min-height:min(100svh,1000px);display:grid;align-items:center;overflow:hidden;isolation:isolate}
 #gl{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(7,8,11,.82),rgba(7,8,11,.5) 38%,transparent 60%)}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;z-index:-1;background:linear-gradient(transparent,var(--bg));pointer-events:none}
 html.nogl .hero{background:radial-gradient(60% 70% at 72% 50%,rgba(56,212,248,.16),transparent 60%),radial-gradient(40% 50% at 75% 55%,rgba(255,138,61,.14),transparent 70%)}
 .hero-copy{width:100%;max-width:var(--max);margin:0 auto;padding:120px var(--gut) 110px;pointer-events:none}
@@ -124,7 +125,7 @@ html.js .rv.in{opacity:1;transform:none}
 
 /* holo monitor */
 .holo{padding-top:clamp(40px,6vw,80px)}
-.holo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(24px,4vw,60px);align-items:center}
+.holo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:clamp(24px,4vw,60px);align-items:center}
 .mon{perspective:2000px;position:relative}
 .mon-tilt{transform-style:preserve-3d;transform:rotateX(var(--tx,18deg)) rotateY(var(--ty,0deg));transition:transform .12s linear;will-change:transform}
 .mon-frame{position:relative;border-radius:16px;padding:10px;background:linear-gradient(160deg,#2a2f37,#111419 40%,#0b0d10);box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 120px -30px rgba(0,0,0,.9),0 0 90px -20px rgba(56,212,248,.25),inset 0 1px 0 rgba(255,255,255,.12)}
@@ -139,6 +140,8 @@ html.js .rv.in{opacity:1;transform:none}
 .hs-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .hs-list button{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:12px;padding:12px 14px;color:var(--dim);font:15px/1.45 var(--text);cursor:pointer;transition:background .2s,border-color .2s,color .2s}
 .hs-list button b{display:block;color:var(--ink);font-weight:600;font-size:16px;margin-bottom:2px}
+html.js .hs-list button span{display:block;max-height:0;overflow:hidden;opacity:0;transition:max-height .4s,opacity .4s}
+html.js .hs-list button.on span{max-height:90px;opacity:1}
 .hs-list button:hover{background:rgba(255,255,255,.03)}
 .hs-list button.on{background:rgba(255,138,61,.07);border-color:rgba(255,138,61,.3);color:#c4ccd7}
 
@@ -175,6 +178,9 @@ html.js .rv.in{opacity:1;transform:none}
   box-shadow:inset 0 0 40px color-mix(in srgb,var(--c) 22%,transparent),0 0 30px -6px color-mix(in srgb,var(--c) 30%,transparent);
   transform:translateZ(calc(var(--i) * var(--gap)));transition:transform .9s cubic-bezier(.2,.7,.2,1),filter .3s,opacity .3s;transform-style:preserve-3d}
 .plane span{position:absolute;left:18px;bottom:14px;font:700 20px var(--disp);letter-spacing:-.01em;color:#fff;text-shadow:0 0 18px color-mix(in srgb,var(--c) 80%,transparent)}
+.plane span{opacity:0;transition:opacity .4s}
+.plane.on span,html:not(.js) .plane span{opacity:1}
+.stack3d.all .plane span{opacity:0}
 .plane em{position:absolute;right:16px;top:12px;font:600 12px var(--mono);font-style:normal;color:color-mix(in srgb,var(--c) 70%,#fff)}
 .plane::before{content:"";position:absolute;inset:28%;border-radius:10px;border:1px solid color-mix(in srgb,var(--c) 50%,transparent);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .stack3d.sel .plane{opacity:.4;filter:saturate(.6)}
@@ -244,14 +250,14 @@ html:not(.js) .lp{margin-bottom:14px}
 
 /* get started */
 .gs{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
-.term{border-radius:14px;overflow:hidden;background:#0a0c10;border:1px solid var(--line2);box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 60px -20px rgba(56,212,248,.15)}
+.term{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#0a0c10;border:1px solid var(--line2);box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 60px -20px rgba(56,212,248,.15)}
 .term-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#1a1e25,#14171c);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
 .term-bar .tab{display:flex;align-items:center;gap:8px;background:#0a0c10;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:5px 12px;margin-bottom:-11px}
 .term-bar .tab svg{width:14px;height:14px;color:var(--cy)}
 .term-bar .sp{flex:1}
 .copy{background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--dim);font:600 12.5px var(--text);padding:5px 11px;border-radius:7px;cursor:pointer}
 .copy:hover{color:var(--ink)}
-.term pre{margin:0;padding:20px 20px 24px;font:14px/1.75 var(--mono);color:#d6dde6;overflow-x:auto;min-height:196px}
+.term pre{flex:1;margin:0;padding:20px 20px 24px;font:14px/1.75 var(--mono);color:#d6dde6;overflow-x:auto;min-height:196px}
 .term .pr{color:var(--cy)}
 .term .cm{color:var(--mute)}
 .term .ok{color:var(--gr)}
@@ -365,7 +371,9 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 @keyframes runv{to{top:100%}}
 @media (max-width:760px){
   .hero{align-items:start;min-height:0}
-  .hero-copy{padding-top:96px;padding-bottom:min(118vw,520px)}
+  .hero-copy{padding-top:92px;padding-bottom:min(96vw,420px)}
+  h1{font-size:clamp(36px,10vw,48px)}
+  .lead{font-size:16px}
   h1{margin-top:18px}
   .call:not(.c0){display:none}
   .lp ul{grid-template-columns:minmax(0,1fr)}
@@ -382,8 +390,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   .stack3d{height:380px}
   .stat{padding:20px 16px}
   .btn{padding:12px 18px}
-  .call .lb{left:auto;right:30px;top:-70px}
-  .call .ln{transform:rotate(-140deg);width:44px}
+  .call{display:none}
 }
 @media (max-width:420px){
   .dgrid{grid-template-columns:minmax(0,1fr)}
@@ -438,7 +445,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     </div>
     <div class="call c0" id="c0"><i class="ln"></i><i class="dot"></i><div class="lb"><b id="coreN">— logical processors</b>reported by your browser · click the chip</div></div>
     <div class="call c1 o" id="c1"><i class="ln"></i><i class="dot"></i><div class="lb"><b>1 kernel query / s</b>every process and thread at once</div></div>
-    <div class="call c2 l" id="c2"><i class="ln"></i><i class="dot"></i><div class="lb"><b>≈ 12 ms per second</b>monitor cost on one core</div></div>
+    <div class="call c2" id="c2"><i class="ln"></i><i class="dot"></i><div class="lb"><b>≈ 12 ms per second</b>monitor cost on one core</div></div>
     <div class="hint"><i></i>Live 3D: move to tilt, click the chip to load every core</div>
   </div>
 
@@ -458,14 +465,14 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <div class="hs-col rv">
         <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>System overview</div>
         <h2>Your whole PC on one screen</h2>
-        <p class="sub" style="margin-bottom:22px">Pick a point on the screen to see what it does.</p>
+        <p class="sub" style="margin-bottom:22px">Pick a glowing point on the screen, or a line below, to see what it does.</p>
         <ul class="hs-list" id="hsList">
-          <li><button type="button" data-h="0"><b>Five live tiles</b>CPU, memory, disk, network and GPU. Click one for its full page.</button></li>
-          <li><button type="button" data-h="1"><b>One health score</b>Load, memory, disk activity, free space, temperature, alerts and uptime, weighed into one number.</button></li>
-          <li><button type="button" data-h="2"><b>What's slowing things down</b>Names the bottleneck and the processes behind it.</button></li>
-          <li><button type="button" data-h="3"><b>Command palette</b>Jump to any page, process or action with Ctrl+K.</button></li>
-          <li><button type="button" data-h="4"><b>Standard or Admin view</b>One click restarts the app as administrator for the deepest details.</button></li>
-          <li><button type="button" data-h="5"><b>Linked live charts</b>Two minutes of CPU, memory, disk and network. Click a moment to open it.</button></li>
+          <li><button type="button" data-h="0"><b>Five live tiles</b><span>CPU, memory, disk, network and GPU. Click one for its full page.</span></button></li>
+          <li><button type="button" data-h="1"><b>One health score</b><span>Load, memory, disk activity, free space, temperature, alerts and uptime, weighed into one number.</span></button></li>
+          <li><button type="button" data-h="2"><b>What's slowing things down</b><span>Names the bottleneck and the processes behind it.</span></button></li>
+          <li><button type="button" data-h="3"><b>Command palette</b><span>Jump to any page, process or action with Ctrl+K.</span></button></li>
+          <li><button type="button" data-h="4"><b>Standard or Admin view</b><span>One click restarts the app as administrator for the deepest details.</span></button></li>
+          <li><button type="button" data-h="5"><b>Linked live charts</b><span>Two minutes of CPU, memory, disk and network. Click a moment to open it.</span></button></li>
         </ul>
       </div>
       <div class="mon rv" id="mon">
@@ -890,7 +897,7 @@ void main(){
       if(length(p.xz)<1.7)occ=ao(p,n);
       // light spill from the hot die
       emi+=heat(HEAT)*HEAT*.5*exp(-max(length(p.xz)-.7,0.)*2.4);
-      fade=exp(-.05*dot(p.xz,p.xz));
+      fade=exp(-.085*dot(p.xz,p.xz));
     } else if(id==1.){
       alb=vec3(.016,.026,.024);rough=.55;F0=vec3(.04);
       if(n.y>.9){
@@ -929,7 +936,7 @@ void main(){
     vec3 fr=F0+(1.-F0)*pow(1.-ndv,5.)*(1.-rough*.8);
     vec3 hv=normalize(Ld-rd);float spec=pow(max(dot(n,hv),0.),mix(600.,24.,rough))*(1.-rough*.6)*2.;
     float metal=max(F0.r,max(F0.g,F0.b))>.5?1.:0.;
-    col=alb*(1.-metal*.85)*(max(dot(n,Ld),0.)*sh*KEY+env(n,1.)*.5)*occ
+    col=alb*(1.-metal*.85)*(max(dot(n,Ld),0.)*sh*KEY+vec3(.035,.04,.05)*(.55+.45*n.y))*occ
        +env(rf,rough)*fr*mix(.4,1.,sh)*occ
        +KEY*spec*fr*sh
        +emi;
@@ -990,7 +997,7 @@ $('#coreN').textContent=(navigator.hardwareConcurrency?cores:'8+')+' logical pro
 const cols=Math.ceil(Math.sqrt(cores)), rows=Math.ceil(cores/cols);
 const loads=new Float32Array(64), seeds=[...Array(64)].map((_,i)=>[Math.random()*6.28,.3+Math.random()*.9,Math.random()*6.28,.07+Math.random()*.25]);
 let boost=0, mx=0, my=0, tmx=0, tmy=0, heroVis=true, scrollK=0;
-const calls=[$('#c0'),$('#c1'),$('#c2')], anchors=[[.22,.165,-.18],[1.75,0,.36],[-.93,.13,.64]];
+const copyEl=$('.hero-copy .in');const calls=[$('#c0'),$('#c1'),$('#c2')], anchors=[[-.32,.165,-.42],[1.6,0,.62],[.62,.13,.93]];
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 let prog3=null,U={},q=innerWidth<760?.6:.8,W=0,H=0,cam=null;
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(s));return null;}return s;}
@@ -1015,8 +1022,8 @@ function layout(){
   // where on screen the chip sits, and how far the camera is, in shader units (fractions of height)
   const asp=W/H, wide=W>760;
   let shx,shy,dist;
-  if(wide){shx=clamp(.2*asp,.18,.5);shy=-.02;dist=clamp(5.6-asp*.6,4.1,5.2);}
-  else{const cy=H-Math.min(W*1.18,520)*.5-20;shx=0;shy=(H/2-cy)/H;dist=clamp(1.75*1.55/(.5*asp*.92),3.6,14);}
+  if(wide){shx=clamp(.24*asp,.2,.62);shy=-.03;dist=clamp(6.5-asp*.6,5.2,6.1);}
+  else{const cy=H-Math.min(W*.96,420)*.5-10;shx=0;shy=(H/2-cy)/H;dist=clamp(1.75*1.55/(.5*asp*.92),3.6,14);}
   return{shx,shy,dist};
 }
 function camera(t){
@@ -1055,7 +1062,13 @@ function frame(now){
     gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,t);gl.uniform3f(U.CAM,cam.az,cam.el,cam.dist);
     gl.uniform2f(U.SH,cam.shx,cam.shy);gl.uniform1f(U.FL,cam.FL);gl.uniform1fv(U.L,loads);gl.uniform1f(U.HEAT,heat);
     gl.drawArrays(gl.TRIANGLES,0,3);
-    anchors.forEach((P,i)=>{const[x,y]=project(cam,P);calls[i].style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;calls[i].classList.toggle('show',scrollK<.35);});
+    const cr=copyEl.getBoundingClientRect(),hr=hero.getBoundingClientRect(),wide=W>760;
+    anchors.forEach((P,i)=>{const[x,y]=project(cam,P);const c=calls[i];const left=x>W-330;c.classList.toggle('l',left);
+      c.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      const lx0=left?x-300:x, lx1=left?x:x+300, ly=y-hr.top*0;
+      const hitsCopy=wide&&lx0<cr.right-hr.left+10&&y-90<cr.bottom-hr.top&&y>cr.top-hr.top;
+      const off=x<10||x>W-10||y<90||y>H-40;
+      c.classList.toggle('show',scrollK<.35&&!hitsCopy&&!off);});
   }
   if(!RM)requestAnimationFrame(frame);
 }
