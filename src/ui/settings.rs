@@ -64,6 +64,8 @@ fn theme_preview(ui: &mut Ui, name: &str, selected: bool) -> bool {
 fn preview_colors(name: &str) -> [Color32; 4] {
     let c = Color32::from_rgb;
     match name {
+        "Aurora" => [c(10, 12, 16), c(15, 18, 23), c(21, 25, 31), c(226, 232, 240)],
+        "Aurora Light" => [c(236, 239, 244), c(246, 248, 251), c(255, 255, 255), c(15, 23, 36)],
         "Graphite" => [c(18, 18, 20), c(26, 26, 29), c(33, 33, 37), c(230, 230, 232)],
         "Ocean" => [c(7, 18, 28), c(11, 27, 41), c(15, 35, 53), c(214, 232, 245)],
         "Forest" => [c(10, 20, 15), c(15, 28, 21), c(20, 37, 28), c(220, 236, 226)],
@@ -161,6 +163,15 @@ fn appearance(app: &mut App, ui: &mut Ui) {
         row(ui, "Animations", "", |ui| {
             ui.checkbox(&mut p.animations, "Smooth transitions");
         });
+        row(ui, "Typeface", "Modern uses Inter or Geist and JetBrains Mono when installed, otherwise Segoe UI and Cascadia Mono. Classic uses the built-in fonts.", |ui| {
+            for t in TYPEFACES {
+                ui.selectable_value(&mut p.typeface, t.to_string(), t);
+            }
+            ui.label(RichText::new(format!("In use: {}", fonts_in_use())).color(c_dim()).size(11.0));
+        });
+        row(ui, "Panels", "Soft shadows and a fine highlight on floating panels (off in High contrast).", |ui| {
+            ui.checkbox(&mut p.glass, "Glass panels");
+        });
     });
     ui.add_space(8.0);
     card(ui, "Graphs", |ui| {
@@ -168,6 +179,9 @@ fn appearance(app: &mut App, ui: &mut Ui) {
             ui.checkbox(&mut p.chart_fill, "Filled area");
             ui.checkbox(&mut p.chart_grid, "Grid lines");
             ui.checkbox(&mut p.chart_smooth, "Smooth lines");
+        });
+        row(ui, "Event markers", "Alerts, spikes and automation runs from the timeline drawn on charts (Performance, overview, health).", |ui| {
+            ui.checkbox(&mut p.chart_markers, "Show events on charts");
         });
         row(ui, "Line thickness", "", |ui| {
             ui.add(egui::Slider::new(&mut p.line_width, 0.8..=3.5).step_by(0.1));
@@ -192,7 +206,7 @@ fn layout(app: &mut App, ui: &mut Ui) {
             ui.checkbox(&mut app.prefs.status_bar, "Show");
         });
         row(ui, "Start-up page", "", |ui| {
-            let cur = super::page_by_key(&app.prefs.start_page).map(|p| super::page_info(p).label).unwrap_or("Dashboard");
+            let cur = super::page_by_key(&app.prefs.start_page).map(|p| super::page_info(p).label).unwrap_or("System overview");
             egui::ComboBox::from_id_salt("startpage").selected_text(cur).width(220.0).show_ui(ui, |ui| {
                 for (_, items) in NAV {
                     for i in items.iter() {
@@ -297,7 +311,14 @@ fn processes(app: &mut App, ui: &mut Ui) {
         row(ui, "Name colours", "Orange = running as administrator, blue = Windows service, grey = suspended.", |ui| {
             ui.checkbox(&mut app.prefs.row_colors, "Colour process names");
         });
-        row(ui, "Details panel height", "You can also drag its top edge.", |ui| {
+        row(ui, "Inspector", "Where the details of the selected process open. You can drag its edge to resize it.", |ui| {
+            ui.selectable_value(&mut app.prefs.inspector_side, true, "On the right");
+            ui.selectable_value(&mut app.prefs.inspector_side, false, "Below the list");
+        });
+        row(ui, "Inspector width", "", |ui| {
+            ui.add(egui::Slider::new(&mut app.prefs.inspector_width, 380.0..=900.0).suffix(" px"));
+        });
+        row(ui, "Details panel height", "When the inspector is below the list. You can also drag its top edge.", |ui| {
             ui.add(egui::Slider::new(&mut app.prefs.detail_height, 160.0..=700.0).suffix(" px"));
         });
     });

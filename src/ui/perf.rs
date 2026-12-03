@@ -1,9 +1,12 @@
-//! Performance pages: CPU, memory, disk, network and GPU with live graphs and detail.
+//! Performance Observatory: CPU, memory, disk, network and GPU with large live charts that
+//! share one time window, synchronized crosshairs, timeline event markers, drag-to-zoom
+//! drill-down and comparison with the previous period. All series come from the sampler.
 
 use super::widgets::*;
-use super::App;
-use crate::util::{self, fmt_bytes, fmt_num};
-use egui::{RichText, Ui};
+use super::{App, Page};
+use crate::collector::State;
+use crate::util::{self, fmt_bytes, fmt_num, Ring};
+use egui::{Color32, RichText, Ui};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum PerfTab {
@@ -17,102 +20,255 @@ pub enum PerfTab {
 
 pub struct PerfUi {
     pub tab: PerfTab,
+    /// Live window length in samples (60 = 1 minute at the default rate).
     pub points: usize,
     pub disk: usize,
     pub net: usize,
+    /// A zoomed (drilled-down) window; None follows live data.
+    pub zoom: Option<TimeView>,
+    /// Overlay the previous period of the same length.
+    pub compare: bool,
+    pub show_cores: bool,
 }
 
 impl Default for PerfUi {
     fn default() -> Self {
-        Self { tab: PerfTab::Cpu, points: 60, disk: 0, net: 0 }
+        Self { tab: PerfTab::Cpu, points: 60, disk: 0, net: 0, zoom: None, compare: false, show_cores: false }
     }
+}
+
+impl PerfUi {
+    pub fn view(&self) -> TimeView {
+        self.zoom.unwrap_or(TimeView::live(self.points))
+    }
+}
+
+/// What the charts on this page asked for this frame.
+#[derive(Default)]
+struct Out {
+    zoom: Option<TimeView>,
+    reset: bool,
+    open_pid: Option<u32>,
+}
+
+impl Out {
+    fn take(&mut self, o: ChartOut) {
+        if o.zoom.is_some() {
+            self.zoom = o.zoom;
+        }
+        self.reset |= o.reset;
+    }
+}
+
+/// Everything a chart needs from the page (window, markers, comparison).
+struct Ctx<'a> {
+    s: &'a State,
+    view: TimeView,
+    markers: Vec<Marker>,
+    compare: bool,
+}
+
+impl<'a> Ctx<'a> {
+    /// A linked, zoomable chart of rings; returns what the person did.
+    fn chart(&self, ui: &mut Ui, rings: &[(&Ring, Color32, &str)], height: f32, max: Option<f32>, fmt: &dyn Fn(f32) -> String) -> ChartOut {
+        let series: Vec<Series> = rings.iter().map(|(r, c, l)| Series { data: self.view.take(r), color: *c, label: l }).collect();
+        let prev: Vec<Series> = if self.compare { rings.iter().map(|(r, c, l)| Series { data: self.view.previous(r), color: *c, label: l }).filter(|s| !s.data.is_empty()).collect() } else { vec![] };
+        let mut spec = ChartSpec::new(&series, height, self.view, fmt);
+        spec.max = max;
+        spec.link = Some("perf");
+        spec.markers = &self.markers;
+        spec.compare = &prev;
+        spec.times = Some(&self.s.hist.times);
+        spec.zoomable = true;
+        chart_ex(ui, &spec)
+    }
+    /// avg / peak in the window, and the change of the average versus the previous window.
+    fn stats(&self, r: &Ring) -> (f32, f32, Option<f32>) {
+        let d = self.view.take(r);
+        let avg = d.iter().sum::<f32>() / d.len().max(1) as f32;
+        let peak = d.iter().cloned().fold(0.0, f32::max);
+        let p = self.view.previous(r);
+        let delta = if p.len() >= d.len() / 2 && !p.is_empty() { Some(avg - p.iter().sum::<f32>() / p.len() as f32) } else { None };
+        (avg, peak, delta)
+    }
+}
+
+fn window_label(s: &State, v: TimeView) -> String {
+    let t = &s.hist.times;
+    if t.is_empty() {
+        return String::new();
+    }
+    let hi = t[t.len() - 1 - v.end_ago.min(t.len() - 1)];
+    let lo = t[t.len().saturating_sub(v.end_ago + v.points).min(t.len() - 1)];
+    format!("{} – {}", util::fmt_clock(lo), util::fmt_clock(hi))
 }
 
 pub fn page(app: &mut App, ui: &mut Ui) {
     let shared = app.shared.clone();
     let s = shared.lock().unwrap();
-    let n = app.perf.points;
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Performance").size(22.0).strong());
-        ui.add_space(20.0);
-        ui.label("Show the last");
-        for (p, l) in [(60, "1 min"), (300, "5 min"), (900, "15 min"), (3600, "1 hour")] {
-            ui.selectable_value(&mut app.perf.points, p, l);
+    let view = app.perf.view();
+    let mut points = app.perf.points;
+    let mut compare = app.perf.compare;
+    let mut markers_on = app.prefs.chart_markers;
+    let mut back_live = false;
+    title_bar(ui, "Performance Observatory", "", |ui| {
+        if segmented(ui, &mut points, &[(60, "1 min"), (300, "5 min"), (900, "15 min"), (3600, "1 hour")]) {
+            back_live = true;
+        }
+        ui.toggle_value(&mut compare, "📉 Compare").on_hover_text("Overlay the previous period of the same length (dashed)");
+        ui.toggle_value(&mut markers_on, "🔼 Events").on_hover_text("Show alerts, spikes and automation from the timeline on every chart");
+        if view.zoomed() || app.perf.zoom.is_some() {
+            if ui.button("⏵ Back to live").clicked() {
+                back_live = true;
+            }
+            pill(ui, &format!("Zoomed {}", window_label(&s, view)), accent());
+        } else {
+            ui.label(RichText::new(format!("Live · {}", window_label(&s, view))).font(f_mono(11.0)).color(c_dim()));
         }
     });
-    ui.add_space(4.0);
-    egui::SidePanel::left("perf_tiles").resizable(false).exact_width(260.0).frame(egui::Frame::none()).show_inside(ui, |ui| {
-        egui::ScrollArea::vertical().id_salt("perf_tiles_s").show(ui, |ui| {
-            let used = s.mem.st.total.saturating_sub(s.mem.st.avail);
-            let tiles: Vec<(PerfTab, usize, String, String, String, egui::Color32, Vec<f32>, Option<f32>)> = {
-                let mut v = vec![
-                    (PerfTab::Cpu, 0, "CPU".into(), format!("{:.0}%", s.cpu_total), format!("{} MHz avg", avg_mhz(&s)), CYAN, s.hist.cpu.to_vec(60), Some(100.0)),
-                    (
-                        PerfTab::Memory,
-                        0,
-                        "Memory".into(),
-                        format!("{:.0}%", s.mem_used_pct()),
-                        format!("{} / {}", fmt_bytes(used as f64), fmt_bytes(s.mem.st.total as f64)),
-                        PURPLE,
-                        s.hist.mem.to_vec(60),
-                        Some(100.0),
-                    ),
-                ];
-                for (i, d) in s.disks.iter().enumerate() {
-                    v.push((PerfTab::Disk, i, format!("Disk {}", d.name), format!("{:.0}%", d.active), format!("R {} W {}", util::fmt_rate(d.read as f64), util::fmt_rate(d.write as f64)), GREEN, d.hist_active.to_vec(60), Some(100.0)));
-                }
-                for (i, nf) in s.nets.iter().enumerate().take(6) {
-                    let data: Vec<f32> = nf.hist_rx.data.iter().zip(nf.hist_tx.data.iter()).map(|(a, b)| a + b).collect();
-                    v.push((PerfTab::Network, i, nf.row.alias.clone(), util::fmt_bits((nf.rx + nf.tx) as f64), format!("⬇ {} ⬆ {}", util::fmt_rate(nf.rx as f64), util::fmt_rate(nf.tx as f64)), ORANGE, data, None));
-                }
-                v.push((PerfTab::Gpu, 0, "GPU".into(), format!("{:.0}%", s.gpu.total), format!("{} dedicated in use", fmt_bytes(s.gpu.dedicated_used as f64)), PINK, s.hist.gpu.to_vec(60), Some(100.0)));
-                v
-            };
-            for (tab, idx, title, val, sub, color, data, max) in tiles {
-                let sel = app.perf.tab == tab && (tab != PerfTab::Disk || app.perf.disk == idx) && (tab != PerfTab::Network || app.perf.net == idx);
-                if tile(ui, &title, &val, &sub, color, &data, max, sel).clicked() {
-                    app.perf.tab = tab;
-                    if tab == PerfTab::Disk {
-                        app.perf.disk = idx;
-                    }
-                    if tab == PerfTab::Network {
-                        app.perf.net = idx;
-                    }
-                }
-                ui.add_space(4.0);
-            }
-        });
+    app.perf.points = points;
+    app.perf.compare = compare;
+    app.prefs.chart_markers = markers_on;
+    let cx = Ctx { s: &s, view, markers: if markers_on { timeline_markers(&s, view) } else { vec![] }, compare };
+    let mut out = Out::default();
+    egui::SidePanel::left("perf_tiles").resizable(false).exact_width(250.0).frame(egui::Frame::none().inner_margin(egui::Margin { right: 10.0, ..Default::default() })).show_inside(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("perf_tiles_s").show(ui, |ui| rail(app, ui, &s));
     });
     egui::ScrollArea::vertical().id_salt("perf_main").auto_shrink([false, false]).show(ui, |ui| {
-        ui.add_space(2.0);
         match app.perf.tab {
-            PerfTab::Cpu => cpu(ui, &s, n),
-            PerfTab::Memory => memory(ui, &s, n),
-            PerfTab::Disk => disk(ui, &s, n, app.perf.disk),
-            PerfTab::Network => network(ui, &s, n, app.perf.net),
-            PerfTab::Gpu => gpu(ui, &s, n),
+            PerfTab::Cpu => cpu_page(ui, &cx, &mut out, &mut app.perf.show_cores),
+            PerfTab::Memory => memory_page(ui, &cx, &mut out),
+            PerfTab::Disk => disk_page(ui, &cx, &mut out, app.perf.disk),
+            PerfTab::Network => network_page(ui, &cx, &mut out, app.perf.net),
+            PerfTab::Gpu => gpu_page(ui, &cx, &mut out),
         }
     });
+    drop(cx);
+    drop(s);
+    if back_live || out.reset {
+        app.perf.zoom = None;
+    }
+    if let Some(z) = out.zoom {
+        app.perf.zoom = Some(z);
+    }
+    if let Some(pid) = out.open_pid {
+        app.procs.selected = Some(pid);
+        app.page = Page::Processes;
+    }
 }
 
-fn avg_mhz(s: &crate::collector::State) -> u32 {
+/// Resource cards on the left: pick what the main area shows.
+fn rail(app: &mut App, ui: &mut Ui, s: &State) {
+    let used = s.mem.st.total.saturating_sub(s.mem.st.avail);
+    section_label(ui, "Resources");
+    let mut cards: Vec<(PerfTab, usize, String, String, String, Color32, Vec<f32>, Option<f32>)> = vec![
+        (PerfTab::Cpu, 0, "CPU".into(), format!("{:.0}%", s.cpu_total), format!("{} MHz avg · {} logical", avg_mhz(s), s.ncpu), CYAN, s.hist.cpu.to_vec(60), Some(100.0)),
+        (PerfTab::Memory, 0, "Memory".into(), format!("{:.0}%", s.mem_used_pct()), format!("{} / {}", fmt_bytes(used as f64), fmt_bytes(s.mem.st.total as f64)), PURPLE, s.hist.mem.to_vec(60), Some(100.0)),
+    ];
+    for (i, d) in s.disks.iter().enumerate() {
+        cards.push((PerfTab::Disk, i, format!("Disk {}", d.name), format!("{:.0}%", d.active), format!("R {} · W {} · {:.0} IOPS", util::fmt_rate(d.read as f64), util::fmt_rate(d.write as f64), d.iops), GREEN, d.hist_active.to_vec(60), Some(100.0)));
+    }
+    for (i, nf) in s.nets.iter().enumerate().take(6) {
+        let data: Vec<f32> = nf.hist_rx.to_vec(60).iter().zip(nf.hist_tx.to_vec(60).iter()).map(|(a, b)| a + b).collect();
+        cards.push((PerfTab::Network, i, nf.row.alias.clone(), net_rate((nf.rx + nf.tx) as f64), format!("⬇ {} ⬆ {}", util::fmt_rate(nf.rx as f64), util::fmt_rate(nf.tx as f64)), ORANGE, data, None));
+    }
+    cards.push((PerfTab::Gpu, 0, "GPU".into(), format!("{:.0}%", s.gpu.total), format!("{} dedicated in use", fmt_bytes(s.gpu.dedicated_used as f64)), PINK, s.hist.gpu.to_vec(60), Some(100.0)));
+    for (tab, idx, title, val, sub, color, data, max) in cards {
+        let sel = app.perf.tab == tab && (tab != PerfTab::Disk || app.perf.disk == idx) && (tab != PerfTab::Network || app.perf.net == idx);
+        if tile(ui, &title, &val, &sub, color, &data, max, sel).clicked() {
+            app.perf.tab = tab;
+            if tab == PerfTab::Disk {
+                app.perf.disk = idx;
+            }
+            if tab == PerfTab::Network {
+                app.perf.net = idx;
+            }
+        }
+        ui.add_space(6.0);
+    }
+}
+
+fn avg_mhz(s: &State) -> u32 {
     if s.cores.is_empty() {
         return 0;
     }
     (s.cores.iter().map(|c| c.mhz as u64).sum::<u64>() / s.cores.len() as u64) as u32
 }
 
-pub fn cpu(ui: &mut Ui, s: &crate::collector::State, n: usize) {
-    card(ui, &format!("CPU — {}", s.cpu_name), |ui| {
-        chart(
+fn delta_txt(d: Option<f32>, unit: &str) -> String {
+    match d {
+        Some(d) if d.abs() >= 0.05 => format!("{}{:.1}{unit} vs previous", if d > 0.0 { "+" } else { "" }, d),
+        Some(_) => "same as previous".into(),
+        None => "no earlier data".into(),
+    }
+}
+
+/// Clickable list of processes with a value bar; returns the clicked pid.
+fn proc_bars(ui: &mut Ui, rows: &[(u32, String, String, f32, String)], color: Color32) -> Option<u32> {
+    let mut clicked = None;
+    for (pid, name, val, frac, extra) in rows {
+        let r = ui.horizontal(|ui| {
+            fixed_label(ui, 150.0, RichText::new(name).color(c_text()));
+            track(ui, *frac, color, (ui.available_width() - 150.0).max(30.0), 5.0);
+            ui.label(RichText::new(val).font(f_mono(11.5)).color(c_text()));
+            if !extra.is_empty() {
+                ui.label(RichText::new(extra).size(10.5).color(c_dim()));
+            }
+        });
+        if r.response.interact(egui::Sense::click()).on_hover_text(format!("PID {pid} · click to inspect")).clicked() {
+            clicked = Some(*pid);
+        }
+    }
+    clicked
+}
+
+// ------------------------------------------------------------ CPU
+
+fn cpu_page(ui: &mut Ui, cx: &Ctx, out: &mut Out, show_cores: &mut bool) {
+    let s = cx.s;
+    let (avg, peak, d) = cx.stats(&s.hist.cpu);
+    panel(ui, "CPU utilisation", &s.cpu_name, |_| {}, |ui| {
+        stat_row(
             ui,
-            &[Series { data: s.hist.cpu.to_vec(n), color: CYAN, label: "Total" }, Series { data: s.hist.cpu_kernel.to_vec(n), color: BLUE, label: "Kernel" }],
-            200.0,
-            Some(100.0),
-            n,
-            &pct,
+            &[
+                ("Now", format!("{:.1}%", s.cpu_total), ink(CYAN)),
+                ("Window average", format!("{avg:.1}%"), c_text()),
+                ("Window peak", format!("{peak:.1}%"), ink(load_color(peak))),
+                ("Change", delta_txt(d, " pts"), c_dim()),
+                ("Kernel", format!("{:.1}%", s.cpu_kernel), ink(BLUE)),
+                ("Speed", format!("{} MHz", avg_mhz(s)), c_text()),
+            ],
         );
+        ui.add_space(6.0);
+        out.take(cx.chart(ui, &[(&s.hist.cpu, CYAN, "Total"), (&s.hist.cpu_kernel, BLUE, "Kernel")], 220.0, Some(100.0), &pct));
     });
+    ui.add_space(8.0);
+    // per-core heatmap over the same window
+    let rows: Vec<(String, Vec<f32>)> = s.cores.iter().enumerate().map(|(i, c)| (format!("CPU {i}"), cx.view.take(&c.hist))).collect();
+    let mut hovered = None;
+    let mut toggle = *show_cores;
+    panel(ui, &format!("Logical processors ({}) — heatmap", s.cores.len()), "Each row is one logical processor over the selected window; brighter is busier", |ui| {
+        ui.toggle_value(&mut toggle, "Per-core graphs");
+    }, |ui| {
+        let row_h = if s.cores.len() > 32 { 7.0 } else { 11.0 };
+        hovered = heatmap(ui, &rows, cx.view.points, row_h);
+        if let Some((ri, ago)) = hovered {
+            let v = rows[ri].1.len().checked_sub(1 + ago).and_then(|k| rows[ri].1.get(k)).copied();
+            let abs = ago + cx.view.end_ago;
+            let when = if abs < s.hist.times.len() { util::fmt_clock(s.hist.times[s.hist.times.len() - 1 - abs]) } else { String::new() };
+            if let Some(v) = v {
+                egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), egui::Id::new("heat_tip"), |ui| {
+                    ui.label(RichText::new(format!("{}  {when}", rows[ri].0)).font(f_mono(11.0)));
+                    ui.label(RichText::new(format!("{v:.0}% busy")).font(f_mono(13.0)).color(ink(load_color(v))));
+                });
+            }
+        }
+        if *show_cores {
+            ui.add_space(8.0);
+            core_grid(ui, s);
+        }
+    });
+    *show_cores = toggle;
     ui.add_space(8.0);
     ui.columns(2, |cols| {
         card(&mut cols[0], "Right now", |ui| {
@@ -141,20 +297,15 @@ pub fn cpu(ui: &mut Ui, s: &crate::collector::State, n: usize) {
         card(&mut cols[1], "Top processes by CPU", |ui| {
             let mut ps: Vec<_> = s.procs.values().filter(|p| p.pid != 0).collect();
             ps.sort_by(|a, b| b.cpu.total_cmp(&a.cpu));
-            for p in ps.iter().take(12) {
-                ui.horizontal(|ui| {
-                    bar(ui, p.cpu / 100.0, load_color(p.cpu), &format!("{:.1}%", p.cpu), 70.0);
-                    ui.label(&p.name);
-                    ui.label(RichText::new(format!("kernel {:.1}%", p.cpu_kernel)).color(c_dim()).size(11.0));
-                });
+            let rows: Vec<_> = ps.iter().take(14).map(|p| (p.pid, p.name.clone(), format!("{:.1}%", p.cpu), p.cpu / 100.0, format!("kernel {:.1}%", p.cpu_kernel))).collect();
+            if let Some(pid) = proc_bars(ui, &rows, CYAN) {
+                out.open_pid = Some(pid);
             }
         });
     });
-    ui.add_space(8.0);
-    core_grid(ui, s);
 }
 
-pub fn core_grid(ui: &mut Ui, s: &crate::collector::State) {
+pub fn core_grid(ui: &mut Ui, s: &State) {
     card(ui, &format!("Logical processors ({})", s.cores.len()), |ui| {
         let w = ui.available_width();
         let per_row = ((w / 150.0).floor() as usize).clamp(2, 16);
@@ -165,8 +316,8 @@ pub fn core_grid(ui: &mut Ui, s: &crate::collector::State) {
                     ui.set_width(cw);
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("CPU {i}")).size(11.0).color(c_dim()));
-                        ui.label(RichText::new(format!("{:.0}%", c.usage)).size(11.0).color(load_color(c.usage)));
-                        ui.label(RichText::new(format!("{} MHz", c.mhz)).size(10.5).color(c_dim()));
+                        ui.label(RichText::new(format!("{:.0}%", c.usage)).font(f_mono(11.0)).color(ink(load_color(c.usage))));
+                        ui.label(RichText::new(format!("{} MHz", c.mhz)).font(f_mono(10.0)).color(c_dim()));
                     });
                     sparkline(ui, &c.hist.to_vec(60), load_color(c.usage), egui::vec2(cw, 34.0), Some(100.0))
                         .on_hover_text(format!("Kernel {:.1}%  DPC {:.1}%  Interrupt {:.1}%  {:.0} interrupts/s", c.kernel, c.dpc, c.interrupt, c.interrupts_sec));
@@ -179,41 +330,63 @@ pub fn core_grid(ui: &mut Ui, s: &crate::collector::State) {
     });
 }
 
-pub fn memory(ui: &mut Ui, s: &crate::collector::State, n: usize) {
+// ------------------------------------------------------------ memory
+
+fn memory_page(ui: &mut Ui, cx: &Ctx, out: &mut Out) {
+    let s = cx.s;
     let m = &s.mem;
     let used = m.st.total.saturating_sub(m.st.avail);
-    card(ui, &format!("Memory — {} installed", fmt_bytes(m.st.total as f64)), |ui| {
-        chart(
+    let commit_pct = if m.st.commit_limit > 0 { m.st.commit_total as f32 / m.st.commit_limit as f32 * 100.0 } else { 0.0 };
+    let avail_pct = if m.st.total > 0 { m.st.avail as f32 / m.st.total as f32 * 100.0 } else { 0.0 };
+    // Pressure from real counters: little available memory, a nearly full commit limit or heavy hard paging.
+    let (pressure, pcolor, why) = if avail_pct < 8.0 || commit_pct > 92.0 || m.pages_sec > 2000.0 {
+        ("High", RED, "Windows is short of memory and is paging to disk.")
+    } else if avail_pct < 18.0 || commit_pct > 80.0 || m.pages_sec > 500.0 {
+        ("Elevated", YELLOW, "Memory is getting tight; standby cache is being reused.")
+    } else {
+        ("Low", GREEN, "Plenty of memory is available.")
+    };
+    let (avg, peak, d) = cx.stats(&s.hist.mem);
+    panel(ui, "Memory", &format!("{} installed", fmt_bytes(m.st.total as f64)), |_| {}, |ui| {
+        stat_row(
             ui,
-            &[Series { data: s.hist.mem.to_vec(n), color: PURPLE, label: "In use" }, Series { data: s.hist.commit.to_vec(n), color: PINK, label: "Commit of limit" }],
-            200.0,
-            Some(100.0),
-            n,
-            &pct,
+            &[
+                ("In use", format!("{} ({:.0}%)", fmt_bytes(used as f64), s.mem_used_pct()), ink(PURPLE)),
+                ("Available", fmt_bytes(m.st.avail as f64), c_text()),
+                ("Window average", format!("{avg:.1}%"), c_text()),
+                ("Window peak", format!("{peak:.1}%"), c_text()),
+                ("Change", delta_txt(d, " pts"), c_dim()),
+                ("Commit", format!("{commit_pct:.0}% of limit"), ink(PINK)),
+            ],
         );
+        ui.add_space(6.0);
+        out.take(cx.chart(ui, &[(&s.hist.mem, PURPLE, "In use"), (&s.hist.commit, PINK, "Commit of limit")], 220.0, Some(100.0), &pct));
     });
     ui.add_space(8.0);
-    card(ui, "Memory composition", |ui| {
-        let total = m.st.total.max(1) as f32;
-        let in_use = used.saturating_sub(m.modified) as f32;
-        let parts = [
-            ("In use", in_use, PURPLE),
-            ("Modified", m.modified as f32, ORANGE),
-            ("Standby (cache)", m.standby as f32, BLUE),
-            ("Free", m.free_zero as f32, GREEN),
-        ];
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
-        let mut x = rect.left();
-        for (_, v, c) in parts {
-            let w = rect.width() * (v / total).clamp(0.0, 1.0);
-            ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(x, rect.top()), egui::vec2(w, rect.height())), 3.0, c.gamma_multiply(0.8));
-            x += w;
-        }
-        ui.horizontal_wrapped(|ui| {
-            for (l, v, c) in parts {
-                ui.label(RichText::new("■").color(c));
-                ui.label(format!("{l} {}", fmt_bytes(v as f64)));
-                ui.add_space(10.0);
+    ui.columns(2, |cols| {
+        panel(&mut cols[0], "Composition", "How physical memory is used right now", |_| {}, |ui| {
+            let in_use = used.saturating_sub(m.modified) as f32;
+            let parts = [("In use", in_use, PURPLE), ("Modified", m.modified as f32, ORANGE), ("Standby (cache)", m.standby as f32, BLUE), ("Free", m.free_zero as f32, GREEN)];
+            stacked_bar(ui, &parts, m.st.total as f32, 28.0, &bytes);
+            ui.add_space(6.0);
+            ui.label(RichText::new(format!("Compressed in memory: {} · System cache: {}", fmt_bytes(m.compressed as f64), fmt_bytes(m.st.cache as f64))).color(c_dim()).size(11.5));
+        });
+        panel(&mut cols[1], "Pressure", why, |_| {}, |ui| {
+            ui.horizontal(|ui| {
+                status_dot(ui, pcolor);
+                ui.label(RichText::new(pressure).font(f_title(18.0)).color(ink(pcolor)));
+            });
+            ui.add_space(4.0);
+            for (l, v, c, txt) in [
+                ("Commit charge", commit_pct, load_color(commit_pct), format!("{} of {}", fmt_bytes(m.st.commit_total as f64), fmt_bytes(m.st.commit_limit as f64))),
+                ("Physical in use", s.mem_used_pct(), load_color(s.mem_used_pct()), format!("{:.0}% of RAM", s.mem_used_pct())),
+                ("Hard paging", (m.pages_sec / 20.0).min(100.0), load_color((m.pages_sec / 20.0).min(100.0)), format!("{:.0} pages/s", m.pages_sec)),
+            ] {
+                ui.horizontal(|ui| {
+                    fixed_label(ui, 110.0, RichText::new(l).color(c_dim()).size(11.5));
+                    track(ui, v / 100.0, c, (ui.available_width() - 140.0).max(40.0), 6.0);
+                    ui.label(RichText::new(txt).font(f_mono(11.0)));
+                });
             }
         });
     });
@@ -245,100 +418,122 @@ pub fn memory(ui: &mut Ui, s: &crate::collector::State, n: usize) {
             let mut ps: Vec<_> = s.procs.values().collect();
             ps.sort_by(|a, b| b.private_bytes.cmp(&a.private_bytes));
             let maxv = ps.first().map(|p| p.private_bytes).unwrap_or(1).max(1) as f32;
-            for p in ps.iter().take(14) {
-                ui.horizontal(|ui| {
-                    bar(ui, p.private_bytes as f32 / maxv, PURPLE, &fmt_bytes(p.private_bytes as f64), 90.0);
-                    ui.label(&p.name);
-                    ui.label(RichText::new(format!("WS {}", fmt_bytes(p.ws as f64))).color(c_dim()).size(11.0));
-                });
+            let rows: Vec<_> = ps.iter().take(14).map(|p| (p.pid, p.name.clone(), fmt_bytes(p.private_bytes as f64), p.private_bytes as f32 / maxv, format!("WS {}", fmt_bytes(p.ws as f64)))).collect();
+            if let Some(pid) = proc_bars(ui, &rows, PURPLE) {
+                out.open_pid = Some(pid);
             }
         });
     });
 }
 
-pub fn disk(ui: &mut Ui, s: &crate::collector::State, n: usize, idx: usize) {
+// ------------------------------------------------------------ disk
+
+fn disk_page(ui: &mut Ui, cx: &Ctx, out: &mut Out, idx: usize) {
+    let s = cx.s;
     if let Some(d) = s.disks.get(idx) {
-        card(ui, &format!("Disk {} — active time", d.name), |ui| {
-            let h: Vec<f32> = if n > d.hist_active.len() { d.hist_active.to_vec(n) } else { d.hist_active.to_vec(n) };
-            chart(ui, &[Series { data: h, color: GREEN, label: "Active" }], 160.0, Some(100.0), n.min(120), &pct);
-        });
-        ui.add_space(6.0);
-        card(ui, "Transfer rate", |ui| {
-            chart(
+        let (avg, peak, delta) = cx.stats(&d.hist_active);
+        panel(ui, &format!("Disk {}", d.name), "Active time, throughput, operations, latency and queue on one time axis", |_| {}, |ui| {
+            stat_row(
                 ui,
-                &[Series { data: d.hist_read.to_vec(120), color: TEAL, label: "Read" }, Series { data: d.hist_write.to_vec(120), color: ORANGE, label: "Write" }],
-                140.0,
-                None,
-                120,
-                &rate,
+                &[
+                    ("Active now", format!("{:.1}%", d.active), ink(GREEN)),
+                    ("Window avg / peak", format!("{avg:.0}% / {peak:.0}%"), c_text()),
+                    ("Change", delta_txt(delta, " pts"), c_dim()),
+                    ("Read / write", format!("{} / {}", util::fmt_rate(d.read as f64), util::fmt_rate(d.write as f64)), c_text()),
+                    ("IOPS", format!("{:.0}", d.iops), c_text()),
+                    ("Latency", format!("{:.2} ms", d.resp_ms), ink(if d.resp_ms > 50.0 { RED } else if d.resp_ms > 15.0 { YELLOW } else { GREEN })),
+                    ("Queue", format!("{:.0}", d.queue), c_text()),
+                ],
             );
+            ui.add_space(6.0);
+            out.take(cx.chart(ui, &[(&d.hist_active, GREEN, "Active time")], 150.0, Some(100.0), &pct));
         });
-        ui.add_space(6.0);
+        ui.add_space(8.0);
         ui.columns(2, |cols| {
-            card(&mut cols[0], "Right now", |ui| {
-                kv(
-                    ui,
-                    "disk_kv",
-                    &[
-                        ("Active time", format!("{:.1}%", d.active)),
-                        ("Read speed", util::fmt_rate(d.read as f64)),
-                        ("Write speed", util::fmt_rate(d.write as f64)),
-                        ("Queue length", format!("{:.0}", d.queue)),
-                        ("Average response", format!("{:.2} ms", d.resp_ms)),
-                    ],
-                );
+            panel(&mut cols[0], "Throughput", "Bytes per second", |_| {}, |ui| {
+                out.take(cx.chart(ui, &[(&d.hist_read, TEAL, "Read"), (&d.hist_write, ORANGE, "Write")], 130.0, None, &rate));
             });
-            card(&mut cols[1], "Top processes by disk", |ui| {
-                let mut ps: Vec<_> = s.procs.values().collect();
-                ps.sort_by(|a, b| (b.io_read_rate + b.io_write_rate).total_cmp(&(a.io_read_rate + a.io_write_rate)));
-                for p in ps.iter().take(10) {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(util::fmt_rate((p.io_read_rate + p.io_write_rate) as f64)).color(GREEN).monospace());
-                        ui.label(&p.name);
-                    });
-                }
+            panel(&mut cols[1], "Operations (IOPS)", "Reads and writes per second", |_| {}, |ui| {
+                out.take(cx.chart(ui, &[(&d.hist_iops, CYAN, "IOPS")], 130.0, None, &|v| format!("{v:.0}")));
             });
+        });
+        ui.add_space(8.0);
+        ui.columns(2, |cols| {
+            panel(&mut cols[0], "Latency", "Average time per transfer", |_| {}, |ui| {
+                out.take(cx.chart(ui, &[(&d.hist_resp, YELLOW, "Response")], 130.0, None, &|v| format!("{v:.1} ms")));
+            });
+            panel(&mut cols[1], "Queue length", "Requests waiting for the disk", |_| {}, |ui| {
+                out.take(cx.chart(ui, &[(&d.hist_queue, PURPLE, "Queue")], 130.0, None, &|v| format!("{v:.1}")));
+            });
+        });
+        ui.add_space(8.0);
+        card(ui, "Top processes by disk", |ui| {
+            let mut ps: Vec<_> = s.procs.values().collect();
+            ps.sort_by(|a, b| (b.io_read_rate + b.io_write_rate).total_cmp(&(a.io_read_rate + a.io_write_rate)));
+            let top = ps.first().map(|p| p.io_read_rate + p.io_write_rate).unwrap_or(1.0).max(1.0);
+            let rows: Vec<_> = ps
+                .iter()
+                .take(10)
+                .map(|p| (p.pid, p.name.clone(), util::fmt_rate((p.io_read_rate + p.io_write_rate) as f64), (p.io_read_rate + p.io_write_rate) / top, format!("R {} W {}", util::fmt_rate(p.io_read_rate as f64), util::fmt_rate(p.io_write_rate as f64))))
+                .collect();
+            if let Some(pid) = proc_bars(ui, &rows, GREEN) {
+                out.open_pid = Some(pid);
+            }
         });
     } else {
-        ui.label("No physical disk counters are available.");
+        empty_state(ui, "🖴", "No physical disk counters", "Windows reported no PhysicalDisk performance counters.");
     }
-    ui.add_space(6.0);
+    ui.add_space(8.0);
     volumes_card(ui, s);
 }
 
-pub fn volumes_card(ui: &mut Ui, s: &crate::collector::State) {
+pub fn volumes_card(ui: &mut Ui, s: &State) {
     card(ui, "Drives", |ui| {
         for v in &s.volumes {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&v.root).strong().monospace());
-                ui.label(RichText::new(format!("{} {} {}", v.label, v.fs, v.kind)).color(c_dim()).size(12.0));
+                ui.label(RichText::new(&v.root).font(f_mono(12.5)).color(c_text()));
+                ui.label(RichText::new(format!("{} {} {}", v.label, v.fs, v.kind)).color(c_dim()).size(11.5));
+                if v.total > 0 {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new(format!("{} free of {}", fmt_bytes(v.free as f64), fmt_bytes(v.total as f64))).font(f_mono(11.0)).color(c_dim()));
+                    });
+                }
             });
             if v.total > 0 {
                 let used = v.total - v.free;
                 let f = used as f32 / v.total as f32;
-                bar(ui, f, load_color(f * 100.0), &format!("{} free of {}", fmt_bytes(v.free as f64), fmt_bytes(v.total as f64)), ui.available_width());
+                track(ui, f, load_color(f * 100.0), ui.available_width(), 6.0).on_hover_text(format!("{:.0}% used", f * 100.0));
             }
-            ui.add_space(3.0);
+            ui.add_space(4.0);
         }
     });
 }
 
-pub fn network(ui: &mut Ui, s: &crate::collector::State, _n: usize, idx: usize) {
+// ------------------------------------------------------------ network
+
+fn network_page(ui: &mut Ui, cx: &Ctx, out: &mut Out, idx: usize) {
+    let s = cx.s;
     let Some(nf) = s.nets.get(idx) else {
-        ui.label("No network adapters with traffic.");
+        empty_state(ui, "🌐", "No network adapters", "No adapter reported traffic counters.");
         return;
     };
-    card(ui, &format!("{} — {}", nf.row.alias, nf.row.description), |ui| {
-        chart(
+    let (rx_avg, rx_peak, _) = cx.stats(&nf.hist_rx);
+    let (tx_avg, tx_peak, _) = cx.stats(&nf.hist_tx);
+    panel(ui, &nf.row.alias, &nf.row.description, |_| {}, |ui| {
+        stat_row(
             ui,
-            &[Series { data: nf.hist_rx.to_vec(120), color: ORANGE, label: "Receive" }, Series { data: nf.hist_tx.to_vec(120), color: CYAN, label: "Send" }],
-            200.0,
-            None,
-            120,
-            &rate,
+            &[
+                ("Receive", net_rate(nf.rx as f64), ink(ORANGE)),
+                ("Send", net_rate(nf.tx as f64), ink(CYAN)),
+                ("Receive avg / peak", format!("{} / {}", util::fmt_rate(rx_avg as f64), util::fmt_rate(rx_peak as f64)), c_text()),
+                ("Send avg / peak", format!("{} / {}", util::fmt_rate(tx_avg as f64), util::fmt_rate(tx_peak as f64)), c_text()),
+                ("Link", if nf.row.speed > 0 { util::fmt_bits(nf.row.speed as f64 / 8.0) } else { "-".into() }, c_dim()),
+            ],
         );
+        ui.add_space(6.0);
+        out.take(cx.chart(ui, &[(&nf.hist_rx, ORANGE, "Receive"), (&nf.hist_tx, CYAN, "Send")], 220.0, None, &rate));
     });
-    ui.add_space(6.0);
+    ui.add_space(8.0);
     ui.columns(2, |cols| {
         card(&mut cols[0], "Adapter", |ui| {
             let r = &nf.row;
@@ -346,7 +541,7 @@ pub fn network(ui: &mut Ui, s: &crate::collector::State, _n: usize, idx: usize) 
                 ui,
                 "net_kv",
                 &[
-                    ("Type", sys_if(r.if_type)),
+                    ("Type", crate::sys::if_type_name(r.if_type).to_string()),
                     ("Status", if r.up { "Connected".into() } else { "Disconnected".into() }),
                     ("Link speed", if r.speed > 0 { util::fmt_bits(r.speed as f64 / 8.0) } else { "-".into() }),
                     ("MAC address", r.mac.clone()),
@@ -364,26 +559,36 @@ pub fn network(ui: &mut Ui, s: &crate::collector::State, _n: usize, idx: usize) 
         card(&mut cols[1], "Processes with most connections", |ui| {
             let mut ps: Vec<_> = s.procs.values().filter(|p| p.connections > 0).collect();
             ps.sort_by(|a, b| b.connections.cmp(&a.connections));
-            for p in ps.iter().take(12) {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{:>4}", p.connections)).color(ORANGE).monospace());
-                    ui.label(&p.name);
-                });
+            let top = ps.first().map(|p| p.connections).unwrap_or(1).max(1) as f32;
+            let rows: Vec<_> = ps.iter().take(12).map(|p| (p.pid, p.name.clone(), format!("{}", p.connections), p.connections as f32 / top, String::new())).collect();
+            if let Some(pid) = proc_bars(ui, &rows, ORANGE) {
+                out.open_pid = Some(pid);
             }
             ui.label(RichText::new("Per-process bandwidth needs the live events page (Admin view).").color(c_dim()).size(11.0));
         });
     });
 }
 
-fn sys_if(t: u32) -> String {
-    crate::sys::if_type_name(t).to_string()
-}
+// ------------------------------------------------------------ GPU
 
-pub fn gpu(ui: &mut Ui, s: &crate::collector::State, n: usize) {
-    card(ui, "GPU — overall", |ui| {
-        chart(ui, &[Series { data: s.hist.gpu.to_vec(n), color: PINK, label: "Busiest engine" }], 160.0, Some(100.0), n, &pct);
+fn gpu_page(ui: &mut Ui, cx: &Ctx, out: &mut Out) {
+    let s = cx.s;
+    let (avg, peak, d) = cx.stats(&s.hist.gpu);
+    panel(ui, "GPU", "Busiest engine over the selected window", |_| {}, |ui| {
+        stat_row(
+            ui,
+            &[
+                ("Now", format!("{:.0}%", s.gpu.total), ink(PINK)),
+                ("Window avg / peak", format!("{avg:.0}% / {peak:.0}%"), c_text()),
+                ("Change", delta_txt(d, " pts"), c_dim()),
+                ("Dedicated memory", fmt_bytes(s.gpu.dedicated_used as f64), c_text()),
+                ("Shared memory", fmt_bytes(s.gpu.shared_used as f64), c_text()),
+            ],
+        );
+        ui.add_space(6.0);
+        out.take(cx.chart(ui, &[(&s.hist.gpu, PINK, "Busiest engine")], 200.0, Some(100.0), &pct));
     });
-    ui.add_space(6.0);
+    ui.add_space(8.0);
     card(ui, "Engines", |ui| {
         let w = ui.available_width();
         let per_row = ((w / 260.0).floor() as usize).clamp(1, 4);
@@ -392,8 +597,11 @@ pub fn gpu(ui: &mut Ui, s: &crate::collector::State, n: usize) {
             for (i, (name, v)) in s.gpu.engines.iter().enumerate() {
                 ui.vertical(|ui| {
                     ui.set_width(cw);
-                    ui.label(format!("{name}  {v:.0}%"));
-                    let h = s.gpu.engine_hist.get(name).map(|r| r.to_vec(60)).unwrap_or_default();
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(name).color(c_dim()).size(11.5));
+                        ui.label(RichText::new(format!("{v:.0}%")).font(f_mono(11.5)).color(ink(load_color(*v))));
+                    });
+                    let h = s.gpu.engine_hist.get(name).map(|r| cx.view.take(r)).unwrap_or_default();
                     sparkline(ui, &h, PINK, egui::vec2(cw, 50.0), Some(100.0));
                 });
                 if (i + 1) % per_row == 0 {
@@ -402,28 +610,16 @@ pub fn gpu(ui: &mut Ui, s: &crate::collector::State, n: usize) {
             }
         });
         if s.gpu.engines.is_empty() {
-            ui.label("No GPU engine counters reported by Windows.");
+            empty_state(ui, "🎮", "No GPU engine counters", "Windows reported no GPU engine counters.");
         }
     });
-    ui.add_space(6.0);
-    ui.columns(2, |cols| {
-        card(&mut cols[0], "Memory", |ui| {
-            kv(
-                ui,
-                "gpu_kv",
-                &[("Dedicated in use", fmt_bytes(s.gpu.dedicated_used as f64)), ("Shared in use", fmt_bytes(s.gpu.shared_used as f64))],
-            );
-        });
-        card(&mut cols[1], "Top processes by GPU", |ui| {
-            let mut ps: Vec<_> = s.procs.values().filter(|p| p.gpu > 0.0 || p.gpu_dedicated > 0).collect();
-            ps.sort_by(|a, b| b.gpu.total_cmp(&a.gpu).then(b.gpu_dedicated.cmp(&a.gpu_dedicated)));
-            for p in ps.iter().take(10) {
-                ui.horizontal(|ui| {
-                    bar(ui, p.gpu / 100.0, PINK, &format!("{:.1}%", p.gpu), 70.0);
-                    ui.label(&p.name);
-                    ui.label(RichText::new(fmt_bytes(p.gpu_dedicated as f64)).color(c_dim()).size(11.0));
-                });
-            }
-        });
+    ui.add_space(8.0);
+    card(ui, "Top processes by GPU", |ui| {
+        let mut ps: Vec<_> = s.procs.values().filter(|p| p.gpu > 0.0 || p.gpu_dedicated > 0).collect();
+        ps.sort_by(|a, b| b.gpu.total_cmp(&a.gpu).then(b.gpu_dedicated.cmp(&a.gpu_dedicated)));
+        let rows: Vec<_> = ps.iter().take(10).map(|p| (p.pid, p.name.clone(), format!("{:.1}%", p.gpu), p.gpu / 100.0, fmt_bytes(p.gpu_dedicated as f64))).collect();
+        if let Some(pid) = proc_bars(ui, &rows, PINK) {
+            out.open_pid = Some(pid);
+        }
     });
 }

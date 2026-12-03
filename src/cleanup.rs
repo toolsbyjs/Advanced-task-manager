@@ -286,7 +286,271 @@ pub fn uninstall_command(p: &Program, quiet: bool) -> Option<(String, String)> {
     Some((exe, args))
 }
 
+/// What happened when a program's uninstaller was run.
+#[derive(Clone, Debug, Default)]
+pub struct UninstallOutcome {
+    pub exit_code: Option<u32>,
+    /// The program's entry is still registered after everything finished.
+    pub still_installed: bool,
+    /// Its install folder still holds program files.
+    pub files_remain: bool,
+    pub waited_for: Vec<String>,
+    pub stopped_waiting: bool,
+    pub message: String,
+}
+
+/// Live progress shared with the UI while an uninstaller runs.
+#[derive(Default)]
+pub struct UninstallWatch {
+    pub status: std::sync::Mutex<String>,
+    pub stop: std::sync::atomic::AtomicBool,
+}
+
+fn now_filetime() -> i64 {
+    (util::now_unix() + 11_644_473_600) * 10_000_000
+}
+
+/// Is the program still registered (its uninstall key exists)?
+pub fn still_registered(p: &Program) -> bool {
+    let (root_s, rest) = p.key_path.split_once('\\').unwrap_or(("", ""));
+    if rest.is_empty() {
+        return false;
+    }
+    if root_s == "HKLM" {
+        open(HKEY_LOCAL_MACHINE, rest, WOW64_64).is_some()
+    } else {
+        open(HKEY_CURRENT_USER, rest, 0).is_some()
+    }
+}
+
+/// Does the install folder still contain programs or libraries?
+pub fn files_remain(p: &Program) -> bool {
+    let loc = p.location.trim().trim_end_matches('\\');
+    if loc.len() <= 3 {
+        return false;
+    }
+    let mut stack = vec![PathBuf::from(loc)];
+    let mut seen = 0;
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            seen += 1;
+            if seen > 20_000 {
+                return true;
+            }
+            let path = e.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if let Some(x) = path.extension().map(|x| x.to_string_lossy().to_lowercase()) {
+                if x == "exe" || x == "dll" {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn looks_like_uninstaller(name: &str) -> bool {
+    let n = name.to_lowercase();
+    ["unins", "au_", "un_a", "_iu", "is-", "isbew", "_isdel"].iter().any(|k| n.starts_with(k)) || n.contains("uninst") || n.ends_with(".tmp")
+}
+
+fn exit_message(code: u32) -> &'static str {
+    match code {
+        0 => "finished",
+        1602 | 1223 => "was cancelled",
+        1605 => "says the program isn't installed",
+        1618 => "couldn't start because another installation is running",
+        3010 | 1641 => "finished; a restart is needed to complete it",
+        740 => "needs administrator rights",
+        5 => "was denied access (needs administrator rights)",
+        _ => "ended with an error",
+    }
+}
+
+/// Run a program's uninstaller and wait until it — and every helper it starts — has finished,
+/// then check whether the program is really gone.
+///
+/// Many uninstallers (Inno Setup, NSIS, setup bundles) copy themselves to a temporary file,
+/// start that copy and exit at once; waiting only for the first process would report success
+/// while the real uninstall is still running (or was never confirmed).
+pub fn uninstall_and_wait(p: &Program, quiet: bool, elevate: bool, watch: &UninstallWatch) -> Result<UninstallOutcome, String> {
+    use std::sync::atomic::Ordering;
+    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+    let Some((exe, args)) = uninstall_command(p, quiet) else {
+        return Err("This program has no uninstaller. Use Forced removal to delete it.".into());
+    };
+    let start = now_filetime() - 30_000_000; // 3 s of slack for clock rounding
+    let set = |s: String| *watch.status.lock().unwrap() = s;
+    set(format!("Starting {}…", Path::new(&exe).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or(exe.clone())));
+    let (handle, pid) = shell_start(&exe, &args, elevate)?;
+    let mut out = UninstallOutcome::default();
+    let mut buf: Vec<u64> = Vec::new();
+    let mut tracked: HashSet<u32> = HashSet::new();
+    if pid != 0 {
+        tracked.insert(pid);
+    }
+    let services_pid = crate::nt::query_processes(&mut buf).into_iter().find(|r| r.name.eq_ignore_ascii_case("services.exe")).map(|r| r.pid).unwrap_or(0);
+    let t0 = std::time::Instant::now();
+    let mut quiet_polls = 0;
+    loop {
+        if watch.stop.load(Ordering::Relaxed) {
+            out.stopped_waiting = true;
+            break;
+        }
+        if t0.elapsed().as_secs() > 3600 {
+            out.stopped_waiting = true;
+            break;
+        }
+        let main_alive = match &handle {
+            Some(h) => (unsafe { WaitForSingleObject(h.0, 0) }) == 0x102, // WAIT_TIMEOUT
+            None => false,
+        };
+        let procs = crate::nt::query_processes(&mut buf);
+        // follow children of the uninstaller (and their children)
+        let mut grew = true;
+        while grew {
+            grew = false;
+            for r in &procs {
+                if r.create_time >= start && tracked.contains(&r.ppid) && !tracked.contains(&r.pid) {
+                    tracked.insert(r.pid);
+                    grew = true;
+                }
+            }
+        }
+        let mut active: Vec<String> = procs
+            .iter()
+            .filter(|r| r.create_time >= start && r.ppid != services_pid && r.pid != 0)
+            .filter(|r| {
+                let mine = tracked.contains(&r.pid) && r.pid != pid;
+                let helper = looks_like_uninstaller(&r.name) && !r.name.eq_ignore_ascii_case("msiexec.exe");
+                mine || helper
+            })
+            .map(|r| format!("{} (PID {})", r.name, r.pid))
+            .collect();
+        if main_alive {
+            active.insert(0, format!("{} (PID {pid})", Path::new(&exe).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default()));
+        }
+        active.dedup();
+        for a in &active {
+            let name = a.split(" (PID").next().unwrap_or(a).to_string();
+            if !out.waited_for.contains(&name) {
+                out.waited_for.push(name);
+            }
+        }
+        if active.is_empty() {
+            quiet_polls += 1;
+            // Give a hand-over a moment: some uninstallers pause before starting the next step.
+            if quiet_polls >= 4 {
+                break;
+            }
+            set("Checking that the uninstaller has finished…".into());
+        } else {
+            quiet_polls = 0;
+            set(format!("Waiting for: {}", active.join(", ")));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    if let Some(h) = &handle {
+        let mut code = 0u32;
+        unsafe {
+            if WaitForSingleObject(h.0, 0) == 0 && GetExitCodeProcess(h.0, &mut code) != 0 {
+                out.exit_code = Some(code);
+            }
+        }
+    }
+    set("Checking whether the program is gone…".into());
+    // Windows Installer may update the registry a moment after its window closes.
+    for _ in 0..6 {
+        if !still_registered(p) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    out.still_installed = still_registered(p);
+    out.files_remain = files_remain(p);
+    let code_txt = out.exit_code.map(|c| format!("The uninstaller {} (code {c}).", exit_message(c))).unwrap_or_default();
+    out.message = if out.stopped_waiting {
+        format!("Stopped waiting. {code_txt}")
+    } else if out.still_installed {
+        if code_txt.is_empty() {
+            format!("{} is still installed — the uninstall was cancelled, failed or didn't finish.", p.name)
+        } else {
+            format!("{} is still installed. {code_txt}", p.name)
+        }
+    } else {
+        format!("{} was uninstalled. {code_txt}", p.name)
+    };
+    Ok(out)
+}
+
+/// Start a program through the shell (so it can show its own administrator prompt).
+/// Returns its process handle and id when Windows provides them.
+fn shell_start(exe: &str, args: &str, elevate: bool) -> Result<(Option<crate::sys::Handle>, u32), String> {
+    #[repr(C)]
+    struct ShellExecuteInfoW {
+        cb_size: u32,
+        f_mask: u32,
+        hwnd: *mut c_void,
+        verb: *const u16,
+        file: *const u16,
+        params: *const u16,
+        dir: *const u16,
+        show: i32,
+        inst_app: *mut c_void,
+        id_list: *mut c_void,
+        class: *const u16,
+        hkey_class: *mut c_void,
+        hot_key: u32,
+        icon_or_monitor: *mut c_void,
+        process: *mut c_void,
+    }
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteExW(info: *mut ShellExecuteInfoW) -> i32;
+    }
+    use windows_sys::Win32::System::Threading::GetProcessId;
+    let f = wide(exe);
+    let p = wide(args);
+    let verb = wide("runas");
+    let dir = Path::new(exe).parent().map(|d| wide(&d.to_string_lossy())).unwrap_or_else(|| wide(""));
+    let mut info = ShellExecuteInfoW {
+        cb_size: std::mem::size_of::<ShellExecuteInfoW>() as u32,
+        f_mask: 0x40 | 0x100, // keep the process handle, start synchronously
+        hwnd: std::ptr::null_mut(),
+        verb: if elevate { verb.as_ptr() } else { std::ptr::null() },
+        file: f.as_ptr(),
+        params: p.as_ptr(),
+        dir: if exe.contains('\\') { dir.as_ptr() } else { std::ptr::null() },
+        show: 1,
+        inst_app: std::ptr::null_mut(),
+        id_list: std::ptr::null_mut(),
+        class: std::ptr::null(),
+        hkey_class: std::ptr::null_mut(),
+        hot_key: 0,
+        icon_or_monitor: std::ptr::null_mut(),
+        process: std::ptr::null_mut(),
+    };
+    unsafe {
+        if ShellExecuteExW(&mut info) == 0 {
+            let e = std::io::Error::last_os_error();
+            return Err(if e.raw_os_error() == Some(1223) {
+                "The administrator prompt was cancelled, so the uninstaller didn't start.".into()
+            } else {
+                format!("Could not start the uninstaller ({exe}): {e}")
+            });
+        }
+        if info.process.is_null() {
+            return Ok((None, 0));
+        }
+        let pid = GetProcessId(info.process);
+        Ok((Some(crate::sys::Handle(info.process)), pid))
+    }
+}
+
 /// Start a program (through the shell, so it can ask for administrator rights) and wait for it.
+#[allow(dead_code)]
 pub fn run_and_wait(exe: &str, args: &str) -> Result<u32, String> {
     #[repr(C)]
     struct ShellExecuteInfoW {

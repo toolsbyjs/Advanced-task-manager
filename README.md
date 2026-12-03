@@ -19,7 +19,7 @@ Written in Rust with [egui](https://github.com/emilk/egui). One small program, n
 | **Deep observability** | Thread inspection with start addresses and wait reasons, memory maps, handle inspection, live ETW tracing, Event Viewer, diagnostics timeline, CSV performance recording, one-hour historical graphs, hardware sensors, SSD/disk health. |
 | **Intelligence** | Health score, bottleneck detection, process behaviour classification, memory/handle/thread leak candidates, startup impact analysis, spike-to-event correlation, recommendations, change impact analysis, HTML health report. |
 | **Automation** | Rule engine (metric + threshold + duration → alert, end, suspend, priority, efficiency mode, script, recording, profile), alerts, system profiles, per-process profiles, scheduled monitoring, script library, JSON export, custom dashboards. |
-| **Your way** | Six themes, any accent colour, zoom, text size, density, graph style, favorites, hideable pages, command palette (Ctrl+K), keyboard shortcuts, column sets and ordering. |
+| **Your way** | "Graphite + Aurora" design with dark, light and high-contrast themes (eight in all), any accent colour, modern typeface, zoom, text size, density, graph style, drag-and-drop overview, favorites, hideable pages, command palette (Ctrl+K), keyboard shortcuts, column groups and ordering. |
 
 More pictures: [uninstaller](docs/images/uninstaller.png) · [disk space analyzer](docs/images/diskspace.png) · [processes](docs/images/processes.png) · [performance](docs/images/performance.png) · [health report](docs/images/health.png) · [settings](docs/images/settings.png) · [light theme](docs/images/light.png)
 
@@ -52,7 +52,7 @@ The first window opens in the **Standard view**. Click **🛡 Admin** in the top
 | Option | Meaning |
 |---|---|
 | `--page <name>` | Open a page directly: `dashboard`, `processes`, `performance`, `services`, `startup`, `health`, `timeline`, `graphs`, `settings`, … |
-| `--theme <name>` | Use a theme for this run: `Midnight`, `Graphite`, `Ocean`, `Forest`, `Light`, `High contrast` |
+| `--theme <name>` | Use a theme for this run: `aurora`, `aurora-light`, `high-contrast`, `midnight`, `graphite`, `ocean`, `forest`, `light` |
 | `--compact` | Start with the icons-only sidebar |
 | `--scan <drive or folder>` | Open the Disk space analyzer and scan straight away, e.g. `--scan D:\` |
 | `--leftovers-test <name> <file>` | Write what a leftover scan would find for a program to a text file (deletes nothing) |

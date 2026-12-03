@@ -9,15 +9,15 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 
 | Page | `--page` | What it does | Admin |
 |---|---|---|---|
-| Dashboard | `dashboard` | Live tiles for CPU, memory, disk, network and GPU; health score; system summary; current bottlenecks; 2-minute graphs; top processes by CPU, memory and disk; latest events; drives. Sections can be hidden (⚙ Customize). | — |
-| My dashboards | `custom` | Build any number of dashboards from 15 widgets in 1–4 columns. | — |
+| System overview | `dashboard` | Status metric cards for CPU, memory, disk, network and GPU; health gauge with the weakest factors; bottlenecks; recent notable events; linked 2-minute charts with event markers (click a moment to open it in Performance); clickable top processes; system summary and drives. Sections can be hidden (⚙ Customize) and reordered by drag and drop (☰ Arrange). | — |
+| My dashboards | `custom` | Build any number of dashboards from 15 widgets in 1–4 columns; reorder widgets by drag and drop. | — |
 
 ## Monitor
 
 | Page | `--page` | What it does | Admin |
 |---|---|---|---|
-| Processes | `processes` | Flat or tree list; search; 44 columns (17 in Standard view); 7 column sets; column ordering; hold order; heat colours; actions (end, end tree, priority, efficiency mode, suspend/resume, affinity, dump, location, properties, copy); detail tabs General, Performance, Network, History, and in Admin view Threads, Modules, Memory map, Handles, Security. | ◐ |
-| Performance | `performance` | CPU (per core, kernel/DPC/interrupt time, clocks, context switches, system calls, run queue), memory composition and pools, each physical disk (active time, speed, queue, response), each network adapter, GPU engines and memory; 1 min – 1 h windows. | — |
+| Process explorer | `processes` | Flat or tree grid; search; quick filters (user session, services, elevated, suspended, active now); 44 columns (17 in Standard view); 7 column groups; column ordering; hold order; heat colours; actions (end, end tree, priority, efficiency mode, suspend/resume, affinity, dump, location, properties, copy); a resizable inspector on the right (or below) with live CPU/memory/disk mini-charts and tabs General, Performance, Network, History, and in Admin view Threads, Modules, Memory map, Handles, Security. | ◐ |
+| Performance Observatory | `performance` | Large charts sharing one 1 min – 1 h window with synced crosshairs, timeline event markers, drag-to-zoom and comparison with the previous period. CPU (per-core heatmap and graphs, kernel/DPC/interrupt time, clocks, context switches, system calls, run queue), memory composition, pressure and pools, each physical disk (active time, throughput, IOPS, latency, queue), each network adapter, GPU engines and memory. | — |
 | Process history | `history` | Every start and exit seen, with lifetime, peak CPU and peak memory. | — |
 | System information | `sysinfo` | Computer, Windows, firmware/board, processor, memory modules, graphics, disks, monitors, sound. | — |
 
@@ -40,7 +40,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 
 | Page | `--page` | What it does | Admin |
 |---|---|---|---|
-| Uninstaller | `uninstaller` | All programs (filters: new this week, updates, system components; sizes; export). Uninstall, quick (silent) uninstall, forced uninstall, remove entry. Leftover wizard (Safe / Moderate / Advanced) over registry, folders, app data, shortcuts and services, with registry backup and Recycle Bin. Forced scan by name. Uninstall history. Optional restore point. | ◐ |
+| Uninstaller | `uninstaller` | All programs (filters: new this week, updates, system components; sizes; export). Uninstall and quick (silent) uninstall that wait for every uninstaller helper and confirm the program is gone (otherwise: try again, as administrator, or forced removal); forced removal; remove from list only. Leftover wizard (Safe / Moderate / Advanced) over registry, folders, app data, shortcuts and services, with registry backup and Recycle Bin. Forced scan by name. Uninstall history. Optional restore point. | ◐ |
 | Windows apps | `storeapps` | Store and built-in apps; uninstall (all users in Admin view). | ◐ |
 | Browser extensions | `extensions` | Extensions in Chrome, Edge, Brave, Vivaldi, Opera and Firefox per profile; show files; remove. | — |
 | Junk files cleaner | `junk` | Temp files, thumbnail cache, error reports, crash dumps, shader and browser caches, Recycle Bin; Windows temp, update downloads, delivery cache and setup logs in Admin view. | ◐ |
@@ -57,7 +57,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Kernel objects | `handles` | Object types with object/handle counts; processes holding most handles. | 🛡 |
 | Live system events | `etw` | Real-time ETW trace: processes, threads, DLL loads, network, DNS, file create/delete, power, PowerShell. | 🛡 |
 | Event Viewer | `events` | Errors and warnings from any Windows log for 1 h – 30 days. | ◐ (Security log) |
-| Diagnostics timeline | `timeline` | Starts, exits, spikes, alerts, automation, snapshots and Windows errors in order. | — |
+| Event timeline | `timeline` | Starts, exits, spikes, alerts, automation, snapshots and Windows errors: category chips with counts, event lanes over time, telemetry with the same events as markers; click an event to open its process or that moment in Performance. | — |
 | Recording | `recording` | Record all counters to CSV for a set time or until stopped. | — |
 | Historical graphs | `graphs` | Up to 1 hour of history, or a saved recording. | — |
 | Hardware sensors | `sensors` | Thermal zones, clocks, fans, battery, NVIDIA GPU (when its tools are installed). | ◐ |
@@ -67,7 +67,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 
 | Page | `--page` | What it does | Admin |
 |---|---|---|---|
-| Health report | `health` | 0–100 score with breakdown, recommendations, HTML report. | — |
+| Health intelligence | `health` | 0–100 score gauge, clickable breakdown with weights and an evidence chart per factor, score history recomputed from recorded data, anomalies with related events, prioritized recommendations with evidence, HTML report. | — |
 | Bottlenecks | `bottlenecks` | CPU, run queue, driver time, memory, commit, paging, disks, free space, network, GPU, heat, throttling. | — |
 | Process behaviour | `behaviour` | Labels: CPU-bound, bursty, disk-heavy, growing memory/handles/threads, GPU, network-chatty, idle… | — |
 | Leak candidates | `leaks` | Steady growth of memory, handles or threads. | — |
@@ -84,7 +84,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Profiles | `profiles` | System profiles (power plan, priorities, sampling) and per-process profiles applied at every start. | ◐ |
 | Scheduled monitoring | `schedules` | Every N minutes or daily: record, snapshot, health report. | — |
 | Scripts | `scripts` | PowerShell/cmd library with output; JSON export of live data. | — |
-| Settings | `settings` | Appearance, layout & navigation, process table, monitoring, shortcuts, your data. | — |
+| Settings | `settings` | Appearance (themes incl. Aurora, Aurora Light and High contrast; accent; typeface; glass panels; zoom; text size; density; graphs and event markers), layout & navigation, process table (inspector position and width), monitoring, shortcuts, your data. | — |
 
 ## Command line
 
@@ -92,12 +92,13 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 |---|---|
 | `--page <name>` | Open a page (names above) |
 | `--scan <drive or folder>` | Open the Disk space analyzer and scan straight away |
-| `--theme <name>` | Midnight, Graphite, Ocean, Forest, Light or High contrast for this run |
+| `--theme <name>` | Aurora, Aurora Light, High contrast, Midnight, Graphite, Ocean, Forest or Light for this run (`aurora-light` style also works) |
 | `--compact` | Icons-only sidebar |
 | `--screenshot <file.png>` | Draw, save a picture of the window, exit (automated checks) |
 | `--wait <seconds>` | With `--screenshot`: wait longer before the picture |
 | `--view admin`, `--pid <n>`, `--tab <name>` | Developer previews (see the developer guide) |
 | `--leftovers-test <name> <file>` | List what a leftover scan would find for a program; deletes nothing |
+| `--uninstall-runner-test "<command>" <file> [program]` | Run a command through the uninstall runner and report what it waited for and whether the (optional) program is still installed; nothing is removed |
 
 ## Not included (and why)
 

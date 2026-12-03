@@ -392,31 +392,39 @@ pub fn events(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
 // ------------------------------------------------------------------ timeline
 
 pub fn timeline(app: &mut App, ui: &mut Ui) {
-    page_header(ui, "Diagnostics timeline", "Everything that happened, in order: process starts and exits, spikes, alerts, automation, snapshots and Windows errors.");
-    ui.horizontal_wrapped(|ui| {
-        search_field(ui, &mut app.deep.tl_filter, "🔍 Filter…", 260.0);
-        for (c, on) in app.deep.tl_cats.iter_mut() {
-            ui.checkbox(on, *c);
-        }
-        ui.checkbox(&mut app.deep.tl_include_events, "Windows errors (from Event Viewer page)");
-    });
+    title_bar(ui, "System Event Timeline", "Process events, spikes, alerts, automation, snapshots and Windows errors on one time axis, linked to telemetry", |_| {});
     let s = app.shared.lock().unwrap();
-    let mut items: Vec<(i64, String, Severity, String)> = s
+    // every category seen gets a chip
+    for e in s.timeline.iter() {
+        if !app.deep.tl_cats.iter().any(|c| c.0 == e.category) {
+            app.deep.tl_cats.push((e.category, true));
+        }
+    }
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for e in s.timeline.iter() {
+        *counts.entry(e.category).or_default() += 1;
+    }
+    let mut items: Vec<(i64, String, Severity, String, Option<u32>)> = s
         .timeline
         .iter()
         .filter(|e| app.deep.tl_cats.iter().find(|c| c.0 == e.category).map(|c| c.1).unwrap_or(true))
-        .map(|e| (e.time, e.category.to_string(), e.severity, e.text.clone()))
+        .map(|e| (e.time, e.category.to_string(), e.severity, e.text.clone(), e.pid))
         .collect();
-    let hist_times: Vec<i64> = s.hist.times.iter().copied().collect();
-    let cpu: Vec<f32> = s.hist.cpu.data.iter().copied().collect();
+    let times = s.hist.times.clone();
+    let n = times.len();
+    let view = TimeView::live(n.max(2));
+    let cpu = view.take(&s.hist.cpu);
+    let mem = view.take(&s.hist.mem);
     drop(s);
+    let mut win_count = 0;
     if app.deep.tl_include_events {
         app.deep.events.with(|r| {
             if let Some(Ok(rows)) = r {
                 for e in rows {
                     let lvl = jstr(e, "Level");
                     let sev = if lvl == "Error" || lvl == "Critical" { Severity::Critical } else if lvl == "Warning" { Severity::Warning } else { Severity::Info };
-                    items.push((jf64(e, "Unix") as i64, "Windows log".into(), sev, format!("{} {}: {}", jstr(e, "ProviderName"), jstr(e, "Id"), jstr(e, "Message"))));
+                    items.push((jf64(e, "Unix") as i64, "Windows log".into(), sev, format!("{} {}: {}", jstr(e, "ProviderName"), jstr(e, "Id"), jstr(e, "Message")), None));
+                    win_count += 1;
                 }
             }
         });
@@ -424,36 +432,140 @@ pub fn timeline(app: &mut App, ui: &mut Ui) {
     let f = app.deep.tl_filter.to_lowercase();
     items.retain(|x| f.is_empty() || x.3.to_lowercase().contains(&f) || x.1.to_lowercase().contains(&f));
     items.sort_by(|a, b| b.0.cmp(&a.0));
-    // density strip with CPU history behind it
-    card(ui, "", |ui| {
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 70.0), egui::Sense::hover());
-        let p = ui.painter();
-        p.rect_filled(rect, 4.0, c_bg());
-        if let (Some(&t0), Some(&t1)) = (hist_times.first(), hist_times.last()) {
+    // filters
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        search_field(ui, &mut app.deep.tl_filter, "🔍 Filter events…", 240.0);
+        for (c, on) in app.deep.tl_cats.iter_mut() {
+            let k = counts.get(c).copied().unwrap_or(0);
+            if chip(ui, &format!("{c} {k}"), cat_color(c), *on) {
+                *on = !*on;
+            }
+        }
+        if chip(ui, &format!("Windows log {win_count}"), cat_color("Windows log"), app.deep.tl_include_events) {
+            app.deep.tl_include_events = !app.deep.tl_include_events;
+        }
+    })
+    .response
+    .on_hover_text("Windows log entries come from the Event Viewer page once it has loaded");
+    ui.add_space(6.0);
+    let mut zoom: Option<TimeView> = None;
+    let mut open_pid: Option<u32> = None;
+    // swimlanes: one lane per category over the recorded window
+    let lanes: Vec<String> = {
+        let mut v: Vec<String> = vec![];
+        for it in &items {
+            if !v.contains(&it.1) {
+                v.push(it.1.clone());
+            }
+        }
+        v.sort();
+        v
+    };
+    if let (Some(&t0), Some(&t1)) = (times.front(), times.back()) {
+        panel(ui, "Event lanes", &format!("{} – {} · hover a dot for details, click to open that moment", util::fmt_clock(t0), util::fmt_clock(t1)), |_| {}, |ui| {
+            let lane_h = 18.0;
+            let label_w = 96.0;
+            let h = (lanes.len().max(1) as f32) * lane_h;
+            let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), egui::Sense::click());
+            let p = ui.painter_at(rect);
             let span = (t1 - t0).max(1) as f32;
-            let pts: Vec<egui::Pos2> = hist_times.iter().zip(cpu.iter()).map(|(&t, &c)| egui::pos2(rect.left() + (t - t0) as f32 / span * rect.width(), rect.bottom() - c / 100.0 * rect.height())).collect();
-            p.add(egui::Shape::line(pts, egui::Stroke::new(1.0, CYAN.gamma_multiply(0.6))));
-            for (t, _, sev, _) in &items {
-                if *t >= t0 && *t <= t1 {
-                    let x = rect.left() + (*t - t0) as f32 / span * rect.width();
-                    p.line_segment([egui::pos2(x, rect.top()), egui::pos2(x, rect.top() + 14.0)], egui::Stroke::new(2.0, sev_color(*sev)));
+            let plot = egui::Rect::from_min_max(egui::pos2(rect.left() + label_w, rect.top()), rect.max);
+            let mut best: Option<(f32, usize)> = None;
+            let hover = resp.hover_pos();
+            for (li, lane) in lanes.iter().enumerate() {
+                let y = rect.top() + li as f32 * lane_h + lane_h / 2.0;
+                p.text(egui::pos2(rect.left(), y), egui::Align2::LEFT_CENTER, lane, f_body(11.0), ink(cat_color(lane)));
+                p.line_segment([egui::pos2(plot.left(), y), egui::pos2(plot.right(), y)], egui::Stroke::new(1.0, c_border().gamma_multiply(0.4)));
+                for (i, it) in items.iter().enumerate() {
+                    if &it.1 != lane || it.0 < t0 || it.0 > t1 {
+                        continue;
+                    }
+                    let x = plot.left() + (it.0 - t0) as f32 / span * plot.width();
+                    p.circle_filled(egui::pos2(x, y), 3.5, sev_color(it.2));
+                    if let Some(hp) = hover {
+                        let d = (hp.x - x).abs() + (hp.y - y).abs();
+                        if d < 8.0 && best.map(|b| d < b.0).unwrap_or(true) {
+                            best = Some((d, i));
+                        }
+                    }
                 }
             }
-            p.text(rect.left_bottom() + egui::vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, util::fmt_clock(t0), egui::FontId::proportional(10.0), c_dim());
-            p.text(rect.right_bottom() + egui::vec2(-4.0, -4.0), egui::Align2::RIGHT_BOTTOM, util::fmt_clock(t1), egui::FontId::proportional(10.0), c_dim());
-        }
-    });
+            if let Some((_, i)) = best {
+                let it = &items[i];
+                egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), egui::Id::new("lane_tip"), |ui| {
+                    ui.label(RichText::new(util::fmt_time(it.0)).font(f_mono(11.0)).color(c_dim()));
+                    ui.label(RichText::new(&it.1).color(ink(cat_color(&it.1))));
+                    ui.label(&it.3);
+                });
+                if resp.clicked() {
+                    if let Some(pid) = it.4 {
+                        open_pid = Some(pid);
+                    } else if let Some(a) = ago_of(&times, it.0) {
+                        zoom = Some(TimeView { points: 120, end_ago: a.saturating_sub(60) });
+                    }
+                }
+            }
+            if lanes.is_empty() {
+                empty_state(ui, "🕘", "No events in this window", "");
+            }
+        });
+        ui.add_space(8.0);
+        // telemetry with the same events as markers
+        let markers: Vec<Marker> = items
+            .iter()
+            .filter(|it| it.1 != "Process" || it.2 != Severity::Info)
+            .filter_map(|it| ago_of(&times, it.0).filter(|_| it.0 >= t0).map(|a| Marker { ago: a as f32, color: sev_color(it.2), label: format!("{} · {} · {}", util::fmt_clock(it.0), it.1, it.3) }))
+            .take(300)
+            .collect();
+        panel(ui, "Telemetry", "CPU and memory over the same window · click to open that moment in Performance", |_| {}, |ui| {
+            let series = [Series { data: cpu, color: CYAN, label: "CPU" }, Series { data: mem, color: PURPLE, label: "Memory" }];
+            let mut spec = ChartSpec::new(&series, 130.0, view, &pct);
+            spec.max = Some(100.0);
+            spec.markers = &markers;
+            spec.times = Some(&times);
+            if let Some(a) = chart_ex(ui, &spec).clicked_ago {
+                zoom = Some(TimeView { points: 120, end_ago: a.saturating_sub(60) });
+            }
+        });
+        ui.add_space(8.0);
+    }
     ui.label(RichText::new(format!("{} events", items.len())).color(c_dim()));
     egui::ScrollArea::vertical().id_salt("tl").auto_shrink([false, false]).show(ui, |ui| {
-        for (t, cat, sev, text) in items.iter().take(1500) {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("⏺").color(sev_color(*sev)));
-                ui.label(RichText::new(util::fmt_time(*t)).color(c_dim()).monospace().size(12.0));
-                ui.add_sized([90.0, 18.0], egui::Label::new(RichText::new(cat).color(CYAN).size(12.0)));
+        let mut last_min = i64::MIN;
+        for (t, cat, sev, text, pid) in items.iter().take(1500) {
+            let minute = t / 60;
+            if minute != last_min {
+                last_min = minute;
+                ui.add_space(2.0);
+                section_label(ui, &util::fmt_time(minute * 60));
+            }
+            let r = ui.horizontal(|ui| {
+                let (bar, _) = ui.allocate_exact_size(egui::vec2(3.0, 16.0), egui::Sense::hover());
+                ui.painter().rect_filled(bar, 1.0, cat_color(cat));
+                ui.label(RichText::new("⏺").size(9.0).color(sev_color(*sev)));
+                ui.label(RichText::new(util::fmt_clock(*t)).font(f_mono(11.5)).color(c_dim()));
+                fixed_label(ui, 92.0, RichText::new(cat.as_str()).color(ink(cat_color(cat))).size(12.0));
                 ui.add(egui::Label::new(RichText::new(text).size(12.5)).truncate());
             });
+            let hint = if pid.is_some() { "Click to inspect the process" } else { "Click to open this moment in Performance" };
+            if r.response.interact(egui::Sense::click()).on_hover_text(hint).clicked() {
+                if let Some(p) = pid {
+                    open_pid = Some(*p);
+                } else if let Some(a) = ago_of(&times, *t) {
+                    zoom = Some(TimeView { points: 120, end_ago: a.saturating_sub(60) });
+                }
+            }
         }
     });
+    if let Some(z) = zoom {
+        app.perf.zoom = Some(z);
+        app.page = super::Page::Performance;
+    }
+    if let Some(pid) = open_pid {
+        app.procs.selected = Some(pid);
+        app.page = super::Page::Processes;
+    }
 }
 
 // ------------------------------------------------------------------ recording

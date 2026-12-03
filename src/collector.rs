@@ -146,9 +146,13 @@ pub struct DiskPerf {
     pub write: f32,
     pub queue: f32,
     pub resp_ms: f32,
+    pub iops: f32,
     pub hist_active: Ring,
     pub hist_read: Ring,
     pub hist_write: Ring,
+    pub hist_iops: Ring,
+    pub hist_queue: Ring,
+    pub hist_resp: Ring,
 }
 
 #[derive(Clone, Debug)]
@@ -348,7 +352,7 @@ pub fn start(ctx: egui::Context, elevated: bool) -> Shared {
         cpu_user: 0.0,
         cpu_dpc: 0.0,
         cpu_interrupt: 0.0,
-        cores: (0..ncpu).map(|_| CoreInfo { hist: Ring::new(120), ..Default::default() }).collect(),
+        cores: (0..ncpu).map(|_| CoreInfo { hist: Ring::new(HIST_LONG), ..Default::default() }).collect(),
         mem: MemInfo::default(),
         disks: vec![],
         volumes: sys::volumes(),
@@ -420,6 +424,7 @@ fn run(shared: Shared, ctx: egui::Context) {
         p.add("disk_write", "\\PhysicalDisk(*)\\Disk Write Bytes/sec");
         p.add("disk_queue", "\\PhysicalDisk(*)\\Current Disk Queue Length");
         p.add("disk_resp", "\\PhysicalDisk(*)\\Avg. Disk sec/Transfer");
+        p.add("disk_iops", "\\PhysicalDisk(*)\\Disk Transfers/sec");
         p.add("gpu_eng", "\\GPU Engine(*)\\Utilization Percentage");
         p.add("gpu_ded", "\\GPU Adapter Memory(*)\\Dedicated Usage");
         p.add("gpu_shr", "\\GPU Adapter Memory(*)\\Shared Usage");
@@ -510,7 +515,7 @@ fn run(shared: Shared, ctx: egui::Context) {
         let mut gpu_eng: HashMap<String, f64> = HashMap::new();
         let mut gpu_pded: HashMap<u32, u64> = HashMap::new();
         let mut gpu_pshr: HashMap<u32, u64> = HashMap::new();
-        let mut disks_raw: Vec<(String, f32, f32, f32, f32, f32)> = vec![];
+        let mut disks_raw: Vec<(String, f32, f32, f32, f32, f32, f32)> = vec![];
         let mut temps = vec![];
         let mut sysc = SysCounters::default();
         let mut meminfo = MemInfo { st: mem.clone(), ..Default::default() };
@@ -541,12 +546,13 @@ fn run(shared: Shared, ctx: egui::Context) {
             let wr = p.array("disk_write");
             let q = p.array("disk_queue");
             let rs = p.array("disk_resp");
+            let io = p.array("disk_iops");
             for (inst, v) in &idle {
                 if inst == "_Total" {
                     continue;
                 }
                 let find = |a: &Vec<(String, f64)>| a.iter().find(|x| &x.0 == inst).map(|x| x.1 as f32).unwrap_or(0.0);
-                disks_raw.push((inst.clone(), (100.0 - *v as f32).clamp(0.0, 100.0), find(&rd), find(&wr), find(&q), find(&rs) * 1000.0));
+                disks_raw.push((inst.clone(), (100.0 - *v as f32).clamp(0.0, 100.0), find(&rd), find(&wr), find(&q), find(&rs) * 1000.0, find(&io)));
             }
             for (inst, v) in p.array("thermal") {
                 let c = v as f32 - 273.15;
@@ -589,7 +595,7 @@ fn run(shared: Shared, ctx: egui::Context) {
             let mut tot_int = 0.0;
             let mut tot_all = 0.0;
             if s.cores.len() != ncpu {
-                s.cores = (0..ncpu).map(|_| CoreInfo { hist: Ring::new(120), ..Default::default() }).collect();
+                s.cores = (0..ncpu).map(|_| CoreInfo { hist: Ring::new(HIST_LONG), ..Default::default() }).collect();
             }
             for (i, (c, p)) in cpu_times.iter().zip(prev.cpu.iter()).enumerate() {
                 let idle = (c.idle - p.idle) as f64;
@@ -804,7 +810,7 @@ fn run(shared: Shared, ctx: egui::Context) {
 
         // Disks
         let mut disks: Vec<DiskPerf> = vec![];
-        for (name, act, rd, wr, q, resp) in disks_raw {
+        for (name, act, rd, wr, q, resp, iops) in disks_raw {
             let mut d = s.disks.iter().find(|d| d.name == name).cloned().unwrap_or(DiskPerf {
                 name: name.clone(),
                 active: 0.0,
@@ -812,15 +818,23 @@ fn run(shared: Shared, ctx: egui::Context) {
                 write: 0.0,
                 queue: 0.0,
                 resp_ms: 0.0,
-                hist_active: Ring::new(120),
-                hist_read: Ring::new(120),
-                hist_write: Ring::new(120),
+                iops: 0.0,
+                hist_active: Ring::new(HIST_LONG),
+                hist_read: Ring::new(HIST_LONG),
+                hist_write: Ring::new(HIST_LONG),
+                hist_iops: Ring::new(HIST_LONG),
+                hist_queue: Ring::new(HIST_LONG),
+                hist_resp: Ring::new(HIST_LONG),
             });
             d.active = act;
             d.read = rd;
             d.write = wr;
             d.queue = q;
             d.resp_ms = resp;
+            d.iops = iops;
+            d.hist_iops.push(iops);
+            d.hist_queue.push(q);
+            d.hist_resp.push(resp);
             d.hist_active.push(act);
             d.hist_read.push(rd);
             d.hist_write.push(wr);
@@ -844,8 +858,8 @@ fn run(shared: Shared, ctx: egui::Context) {
                 row: row.clone(),
                 rx: 0.0,
                 tx: 0.0,
-                hist_rx: Ring::new(120),
-                hist_tx: Ring::new(120),
+                hist_rx: Ring::new(HIST_LONG),
+                hist_tx: Ring::new(HIST_LONG),
             });
             n.row = row;
             n.rx = rx;
@@ -862,7 +876,7 @@ fn run(shared: Shared, ctx: egui::Context) {
         engines.sort_by(|a, b| a.0.cmp(&b.0));
         let total = engines.iter().map(|e| e.1).fold(0.0, f32::max);
         for (k, v) in &engines {
-            s.gpu.engine_hist.entry(k.clone()).or_insert_with(|| Ring::new(120)).push(*v);
+            s.gpu.engine_hist.entry(k.clone()).or_insert_with(|| Ring::new(HIST_LONG)).push(*v);
         }
         s.gpu.engines = engines;
         s.gpu.total = total;

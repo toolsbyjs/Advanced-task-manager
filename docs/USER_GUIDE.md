@@ -53,25 +53,25 @@ Click **🛡 Admin** in the top bar. If the app is not already running as admini
 
 ## 4. Overview pages
 
-### Dashboard
-Five tiles (CPU, memory, disk, network, GPU) — click one to open its performance page. Below: the **health score**, a **system summary**, **what's slowing things down**, two-minute graphs, the top processes by CPU, memory and disk, the latest events and your drives.
-**⚙ Customize** (top-right) hides or shows each section.
+### System overview
+Five metric cards (CPU, memory, disk, network, GPU) with a green / amber / red status dot — click one to open it in the Performance observatory. Below: the **health gauge** with its weakest factors, current **bottlenecks**, **recent events** (alerts, spikes, automation), two-minute charts that share one crosshair and show events as small markers (click a moment to open it in Performance), the top processes by CPU, memory and disk (click one to inspect it), a system summary and your drives.
+**⚙ Customize** (top-right) hides or shows each section; **☰ Arrange** lets you drag sections by their handle into the order you like.
 
 ### My dashboards
-Build your own dashboards from 15 widgets (graphs, CPU cores, top lists, alerts, health, drives, temperatures, events…). Press **✏ Edit**, add widgets, reorder them with ◀ ▶, choose 1–4 columns and give it a name. Make as many dashboards as you like.
+Build your own dashboards from 15 widgets (graphs, CPU cores, top lists, alerts, health, drives, temperatures, events…). Press **✏ Edit**, add widgets, reorder them by dragging (or with ◀ ▶), choose 1–4 columns and give it a name. Make as many dashboards as you like.
 
 ## 5. Monitor pages
 
-### Processes
+### Process explorer
 ![Processes](images/processes.png)
 
 - **Search** (Ctrl+F) matches name, PID, publisher, path, user and command line.
 - **🌳 Tree** shows which process started which; ⏷/⏵ fold branches.
-- **☰ Columns** picks columns and their order; **Column sets ⏷** switches between ready-made sets (Everyday, Memory detail, Disk & I/O, CPU & threads, Graphics & network, Security, Who made it).
+- **☰ Columns** picks columns and their order; **Column groups ⏷** switches between ready-made groups (Everyday, Memory detail, Disk & I/O, CPU & threads, Graphics & network, Security, Who made it).
 - **📌 Hold order** stops rows moving while you read; values keep updating.
-- **Only mine** / **Hide Windows services** filter the list.
+- **Quick filters** under the toolbar: All, User session, Services (session 0), Elevated, Suspended, Active now — plus **Only mine** and **Hide Windows services**.
 - Coloured cells show heavy use (yellow → orange → red). Orange names run as administrator, blue names are Windows services, grey names are suspended.
-- **Click a row** to open the details panel; drag its top edge to resize. **Right-click** a row for actions:
+- **Click a row** to open the **inspector** on the right (live CPU, memory and disk mini-charts, then the detail tabs); drag its edge to resize it. **Inspector ⬇** puts it below the list instead; Esc or ✖ closes it. **Right-click** a row for actions:
   - End task / End process tree
   - Set priority, Efficiency mode on/off
   - (Admin) Suspend/Resume, CPU affinity, Create dump file, Open in inspector
@@ -88,12 +88,16 @@ Build your own dashboards from 15 widgets (graphs, CPU cores, top lists, alerts,
 - *Security* (Admin) — user, SID, integrity level, elevation, token type, privileges and groups.
 - *History* — peaks, averages and events for this process.
 
-### Performance
+### Performance Observatory
 ![Performance](images/performance.png)
-Pick CPU, memory, each disk, each network adapter or the GPU on the left. Choose a 1 min, 5 min, 15 min or 1 hour window.
-- **CPU** — total and kernel time, interrupt and DPC time, speed vs base, context switches, system calls, interrupts, run queue and every logical processor.
-- **Memory** — in use, modified, standby, free, compressed, committed, cache, kernel pools, page faults and hard paging, plus the top memory users.
-- **Disk** — active time, read/write speed, queue length, response time, top processes, drives.
+Pick CPU, memory, each disk, each network adapter or the GPU on the left. Choose a 1 min, 5 min, 15 min or 1 hour window; every chart on the page uses the same window.
+- **Hover** any chart: a crosshair appears on all charts at the same moment, with the exact values and time.
+- **Drag** across a chart to zoom into that stretch (drill-down); **double-click** or **⏵ Back to live** returns to live data.
+- **🔼 Events** shows alerts, spikes and automation runs from the timeline as markers; hover a marker to read it.
+- **📉 Compare** draws the previous period of the same length as a dashed line, and the cards show the change of the average.
+- **CPU** — total and kernel time, window average/peak, a **heatmap** of every logical processor over the window (optional per-core graphs), interrupt and DPC time, speed vs base, context switches, system calls, run queue.
+- **Memory** — in use and commit over time, **composition** (in use, modified, standby, free), **pressure** (commit charge, physical use, hard paging), pools and the top memory users.
+- **Disk** — active time, throughput, **operations per second (IOPS)**, **latency** and **queue length** charts, top processes, drives.
 - **Network** — receive/send, link speed, totals, errors, discards, processes with most connections.
 - **GPU** — each engine (3D, copy, video…), dedicated and shared memory, top GPU processes.
 
@@ -143,10 +147,11 @@ Tip: start the app with `--scan D:\` to open this page and scan straight away.
 ### Uninstaller
 - **All programs** lists everything installed for all users and for you, with size, version, 32/64-bit, install date and publisher. Search, show only programs **new in the last 7 days**, or include Windows updates and system components. **Measure missing sizes** adds up folders for programs that don't report a size. Click a column title to sort; **Export list** saves a CSV.
 - Select a program to see its details and choose:
-  - **Uninstall** — runs the program's own uninstaller (answer its questions in its window). When it finishes, the app scans for leftovers.
-  - **Quick uninstall** — silent removal where the program supports it.
-  - **Forced uninstall** — skips the uninstaller (for broken programs) and goes straight to the leftover scan.
-  - **Remove entry only** — deletes a dead entry from the list (backed up first).
+  - **Uninstall** — runs the program's own uninstaller (answer its questions in its window). The app shows which uninstaller processes are still running and keeps waiting — including helpers that many uninstallers start from the Temp folder — until all of them have finished. Then it **checks that the program is really gone** before looking for leftovers.
+    - If the program is still installed (cancelled, failed, or needs administrator rights), nothing is removed. You can **Try again**, **Try again as administrator**, choose **Forced removal**, or close.
+  - **Quick uninstall** — silent removal where the program supports it (same checks).
+  - **Forced removal** — for broken programs whose uninstaller doesn't work: skips the uninstaller and lists the program's files, folders and registry entries for you to review and delete (registry backed up, files to the Recycle Bin).
+  - **More ⏷ → Remove from the list only** — does **not** uninstall anything; it only deletes a dead entry from the list (backed up first). Use it only when the program is already gone; the app warns you if its files are still there.
   - Open its folder, its registry entry or its website. Tick **Create a restore point first** for extra safety (Admin view).
 - **Leftover scan** looks in the registry, Program Files, ProgramData, your app data, the Start menu, the desktop and (Advanced) services. **Safe** finds exact names only, **Moderate** (recommended) also names that start like the program, **Advanced** goes deepest. Untick anything you're unsure about. Items that another installed program also uses are listed but left unticked, with a note.
 - **Delete selected**: every registry key is exported to a backup first (see Backups & restore); files and folders go to the Recycle Bin.
@@ -181,7 +186,7 @@ One-click access to 23 built-in tools: System Configuration, Disk Cleanup, Defra
 | **Kernel objects** 🛡 | Every kernel object type with object and handle counts, and which processes hold the most handles. |
 | **Live system events** 🛡 | A live Event Tracing for Windows session. Choose sources (process/thread starts, DLL loads, network, DNS, new/deleted files, power, PowerShell), press **Start**, filter, click an event for all its fields. |
 | **Event Viewer** | Critical, error, warning or information events from System, Application, Security (Admin) and other logs, for the last 1 hour to 30 days. |
-| **Diagnostics timeline** | Everything in order — starts, exits, spikes, alerts, automation, snapshots and Windows errors — over a CPU strip. |
+| **Event timeline** | Everything in order — starts, exits, spikes, alerts, automation, snapshots and Windows errors. Category chips with counts filter it; **event lanes** show each category over time; the telemetry chart shows the same events as markers. Click an event to open its process, or that moment in Performance. |
 | **Recording** | Record every counter to a CSV file for 1 min to 1 hour or until stopped; reopen recordings in Historical graphs or Excel. |
 | **Historical graphs** | Up to one hour of CPU, memory, commit, disk, network, GPU, temperature and process count, or a saved recording. |
 | **Hardware sensors** | Thermal zones, per-core clocks, fans, battery charge/discharge and wear, NVIDIA GPU temperature/power/clocks when NVIDIA's tools are installed. |
@@ -191,7 +196,7 @@ One-click access to 23 built-in tools: System Configuration, Disk Cleanup, Defra
 
 ![Health report](images/health.png)
 
-- **Health report** — a 0–100 score from CPU load, memory, disk activity, free space, temperature, alerts and uptime, with recommendations. **Save report as a web page** writes a shareable HTML report.
+- **Health intelligence** — a 0–100 score gauge from CPU load, memory, disk activity, free space, temperature, alerts and uptime. Click a factor in the **breakdown** to see its evidence (its chart, drives or alerts). **Score history** recomputes the score for every recorded sample. **Anomalies** lists spikes far above normal with what happened around them (click one to open that moment). **Recommendations** come most important first, each with its evidence and an *Open* link. **Save report and open it** writes a shareable HTML report.
 - **Bottlenecks** — checks the processor, run queue, driver time, memory, commit, paging, every disk, free space, network links, GPU, heat and throttling, and names the processes responsible.
 - **Process behaviour** — labels each process: CPU-bound, bursty, disk-heavy, memory/handles/threads growing, GPU user, network-chatty, page-fault heavy, idle or steady.
 - **Leak candidates** — processes whose memory, handles or threads rise steadily, with the growth rate and how well a straight line fits.
@@ -221,7 +226,8 @@ Save PowerShell or cmd scripts and run them with output shown; rules pass `DTM_R
 
 ![Settings](images/settings.png)
 
-- **Appearance** — themes (Midnight, Graphite, Ocean, Forest, Light, High contrast), accent colour, zoom, text size, density, corner roundness, animations, graph fill/grid/smoothing/thickness, network units.
+- **Appearance** — themes (Aurora — the default dark graphite look —, Aurora Light, High contrast, Midnight, Graphite, Ocean, Forest, Light), accent colour, typeface (*Modern* uses Inter/Geist and JetBrains Mono if you installed them, otherwise Segoe UI and Cascadia Mono; *Classic* uses the built-in fonts), glass panels, zoom, text size, density, corner roundness, animations, graph fill/grid/smoothing/thickness, event markers on charts, network units.
+- **Process table** — heat colours, name colours, where the inspector opens (right or below) and its size.
 - **Layout & navigation** — icons-only sidebar, status bar, start-up page, notification time, favorites order, which pages appear, which Dashboard sections appear.
 - **Process table** — heat colours, name colours, details panel height, column sets, confirmation before ending processes.
 - **Monitoring** — update speed (0.25–5 s) and its CPU cost, pause.
@@ -286,7 +292,9 @@ Everything the app saves stays on your PC in `%APPDATA%\AdvancedTaskManager` (Se
 
 **I removed a leftover and something stopped working.** Open **Backups & restore**, find the program and press **Restore registry keys**; restore files from the Recycle Bin. If you made a restore point, **Open System Restore** can roll back the whole system.
 
-**An uninstaller closed straight away but the program is still there.** Some uninstallers hand over to a second process. Wait for it to finish, then press **It has finished — scan for leftovers**.
+**The uninstaller closed straight away.** Many uninstallers hand over to a helper copy in the Temp folder. The app follows those helpers and waits for them, showing their names. If the program is still installed afterwards it says so and offers to try again (also as administrator) or to use Forced removal — it never removes the entry of a program that is still installed.
+
+**Uninstall says "still installed" every time.** Try **Try again as administrator**. If the uninstaller itself is broken, use **Forced removal** and review the list before deleting.
 
 **Why does a scan of C:\ take long or say folders couldn't be opened?** In the Standard view the Disk space analyzer walks folders one by one and can't open protected ones. The Admin view reads the drive's file table directly and is much faster and complete.
 

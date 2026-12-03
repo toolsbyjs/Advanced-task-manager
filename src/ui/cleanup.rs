@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 #[derive(Clone)]
 pub enum Pending {
-    Uninstall { quiet: bool },
+    Uninstall { quiet: bool, elevate: bool },
     RemoveLeftovers,
     RemoveEntry(Program),
     RemoveAppx { full: String, name: String },
@@ -27,6 +27,7 @@ pub enum Pending {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stage {
     Running,
+    NotRemoved,
     Scanning,
     Review,
     Removing,
@@ -37,7 +38,9 @@ pub struct Wizard {
     program: Program,
     stage: Stage,
     how: String,
-    run: Job<(String, Result<u32, String>)>,
+    run: Job<(String, Result<cleanup::UninstallOutcome, String>)>,
+    watch: std::sync::Arc<cleanup::UninstallWatch>,
+    quiet: bool,
     level: Level,
     scan: Job<Vec<Leftover>>,
     items: Vec<Leftover>,
@@ -160,27 +163,31 @@ fn poll_action(app: &mut App) {
 pub fn run_pending(app: &mut App, ctx: &egui::Context, p: Pending) {
     let c = &mut app.clean;
     match p {
-        Pending::Uninstall { quiet } => {
+        Pending::Uninstall { quiet, elevate } => {
             let Some(w) = c.wizard.as_mut() else { return };
             let prog = w.program.clone();
             let rp = c.restore_point;
             w.how = if quiet { "Quick uninstall".into() } else { "Uninstall".into() };
+            w.quiet = quiet;
+            w.forced = false;
             w.stage = Stage::Running;
+            w.watch = Default::default();
+            w.run = Job::default();
+            w.scan = Job::default();
+            w.items.clear();
+            let watch = w.watch.clone();
             w.run.start(ctx, move || {
                 let mut note = String::new();
                 if rp {
+                    *watch.status.lock().unwrap() = "Creating a restore point…".into();
                     note = match cleanup::create_restore_point(&format!("Before removing {}", prog.name)) {
                         Ok(m) => m,
                         Err(e) => format!("No restore point: {e}"),
                     };
                 }
-                let Some((exe, args)) = cleanup::uninstall_command(&prog, quiet) else {
-                    return Ok((note, Err("This program has no uninstaller; use the leftover scan to remove it.".into())));
-                };
-                Ok((note, cleanup::run_and_wait(&exe, &args)))
+                Ok((note, cleanup::uninstall_and_wait(&prog, quiet, elevate, &watch)))
             });
-        }
-        Pending::RemoveLeftovers => {
+        }        Pending::RemoveLeftovers => {
             let Some(w) = c.wizard.as_mut() else { return };
             let items = w.items.clone();
             let name = w.program.name.clone();
@@ -289,6 +296,8 @@ fn start_wizard(app: &mut App, p: Program, forced: bool) {
         stage: if forced { Stage::Scanning } else { Stage::Running },
         how: if forced { "Forced uninstall".into() } else { String::new() },
         run: Job::default(),
+        watch: Default::default(),
+        quiet: false,
         level: app.clean.level,
         scan: Job::default(),
         items: vec![],
@@ -445,18 +454,26 @@ fn programs(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
                 let can = cleanup::uninstall_command(p, false).is_some() && !p.no_remove;
                 if ui.add_enabled(can, egui::Button::new(RichText::new("🗑 Uninstall").strong().color(RED))).on_hover_text("Run the program's own uninstaller, then scan for leftovers").clicked() {
                     start_wizard(app, p.clone(), false);
-                    ask(app, "Uninstall program?", format!("Uninstall {}?\nIts own uninstaller will open; finish it, then this app looks for leftovers.", p.name), Pending::Uninstall { quiet: false });
+                    ask(app, "Uninstall program?", format!("Uninstall {}?\nIts own uninstaller will open — follow its steps. When it has really finished, this app checks the program is gone and then looks for leftovers.", p.name), Pending::Uninstall { quiet: false, elevate: false });
                 }
                 let quiet_ok = !p.quiet.is_empty() || p.msi;
                 if ui.add_enabled(quiet_ok, egui::Button::new("⚡ Quick uninstall")).on_hover_text("Silent uninstall where the program supports it").clicked() {
                     start_wizard(app, p.clone(), false);
-                    ask(app, "Quick uninstall?", format!("Remove {} silently (no questions from its uninstaller)?", p.name), Pending::Uninstall { quiet: true });
+                    ask(app, "Quick uninstall?", format!("Remove {} silently (no questions from its uninstaller)?", p.name), Pending::Uninstall { quiet: true, elevate: false });
                 }
-                if ui.button("🔍 Forced uninstall").on_hover_text("Skip the uninstaller (for broken programs) and remove everything found").clicked() {
+                if ui.button("🔍 Forced removal").on_hover_text("For broken programs whose uninstaller fails: skip it and delete the program's files and registry entries found by a scan (you review the list first)").clicked() {
                     start_wizard(app, p.clone(), true);
                 }
-                if ui.button("Remove entry only").on_hover_text("For programs already gone: delete their entry from the list (registry backup kept)").clicked() {
-                    ask(app, "Remove the entry?", format!("Delete the list entry for {}?\nOnly use this when the program is already gone. A backup is kept.", p.name), Pending::RemoveEntry(p.clone()));
+                let mut entry_only = false;
+                ui.menu_button("More ⏷", |ui| {
+                    if ui.button("Remove from the list only (does NOT uninstall)").on_hover_text("Only for programs that are already gone but still listed").clicked() {
+                        entry_only = true;
+                        ui.close_menu();
+                    }
+                });
+                if entry_only {
+                    let warn = if cleanup::files_remain(p) { "\n\n⚠ Its program files are still on this PC — this would only hide it from the list. Use Uninstall or Forced removal instead." } else { "" };
+                    ask(app, "Remove from the list only?", format!("This does NOT uninstall {}. It only deletes its entry from the installed-programs list (a backup is kept).{warn}", p.name), Pending::RemoveEntry(p.clone()));
                 }
                 ui.separator();
                 if !p.location.is_empty() && ui.button("📂 Folder").clicked() {
@@ -545,7 +562,7 @@ fn programs(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
         if cleanup::uninstall_command(&p, false).is_some() {
             app.clean.selected = Some(p.key_path.clone());
             start_wizard(app, p.clone(), false);
-            ask(app, "Uninstall program?", format!("Uninstall {}?", p.name), Pending::Uninstall { quiet: false });
+            ask(app, "Uninstall program?", format!("Uninstall {}?", p.name), Pending::Uninstall { quiet: false, elevate: false });
         }
     }
 }
@@ -555,11 +572,16 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
     let mut close = false;
     let mut confirm_remove = None;
     let mut history_entry = None;
+    let mut retry: Option<bool> = None;
     {
         let Some(w) = app.clean.wizard.as_mut() else { return };
-        // advance stages
+        // advance stages: only look for leftovers once the program is really gone
         if w.stage == Stage::Running && w.run.started && !w.run.is_running() {
-            w.stage = Stage::Scanning;
+            let gone = matches!(w.run.with(|r| r.cloned()), Some(Ok((_, Ok(ref o)))) if !o.still_installed && !o.stopped_waiting);
+            w.stage = if gone { Stage::Scanning } else { Stage::NotRemoved };
+        }
+        if w.stage == Stage::Running {
+            ctx.request_repaint_after(std::time::Duration::from_millis(300));
         }
         if w.stage == Stage::Scanning && !w.scan.started {
             let p = w.program.clone();
@@ -568,6 +590,13 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
         }
         if w.stage == Stage::Scanning && w.scan.started && !w.scan.is_running() {
             w.items = w.scan.take_ok().unwrap_or_default();
+            if !w.forced && cleanup::still_registered(&w.program) {
+                // never remove the entry of a program that is still installed unless forced
+                for it in w.items.iter_mut().filter(|i| i.reason.contains("uninstall entry") || i.reason.contains("install folder")) {
+                    it.selected = false;
+                    it.reason = format!("{} — the program still looks installed", it.reason);
+                }
+            }
             w.stage = Stage::Review;
         }
         if w.stage == Stage::Removing && w.remove.started && !w.remove.is_running() {
@@ -586,7 +615,7 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
         }
         let steps = ["1 Uninstaller", "2 Scan", "3 Choose leftovers", "4 Done"];
         let cur = match w.stage {
-            Stage::Running => 0,
+            Stage::Running | Stage::NotRemoved => 0,
             Stage::Scanning => 1,
             Stage::Review => 2,
             Stage::Removing | Stage::Done => 3,
@@ -601,7 +630,7 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
                     pill(ui, s, if i == cur { accent() } else if i < cur { GREEN } else { c_dim() });
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if matches!(w.stage, Stage::Review | Stage::Done) && ui.button("✖ Close").clicked() {
+                    if matches!(w.stage, Stage::Review | Stage::Done | Stage::NotRemoved) && ui.button("✖ Close").clicked() {
                         close = true;
                     }
                 });
@@ -610,27 +639,101 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
         ui.add_space(6.0);
         match w.stage {
             Stage::Running => {
+                let status = w.watch.status.lock().unwrap().clone();
                 card(ui, "", |ui| {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new(if w.run.started { "Waiting for the program's uninstaller to finish…" } else { "Waiting for your confirmation…" }).size(15.0));
+                        ui.label(RichText::new(if w.run.started { "The uninstaller is running…" } else { "Waiting for your confirmation…" }).size(15.0));
                     });
-                    ui.label(RichText::new("Answer its questions in its own window. Some uninstallers close early and keep working in the background — if so, wait until it's gone and press the button below.").color(c_dim()));
-                    if ui.button("It has finished — scan for leftovers").clicked() {
-                        w.stage = Stage::Scanning;
+                    if !status.is_empty() {
+                        ui.label(RichText::new(status).color(accent()));
                     }
-                    if !w.run.started && ui.button("Cancel").clicked() {
-                        close = true;
-                    }
+                    ui.label(RichText::new("Follow the steps in the uninstaller's own window (it may be behind this one, or ask for administrator rights). This app keeps waiting while the uninstaller or any helper it starts is still running, then checks that the program is gone before looking for leftovers.").color(c_dim()));
+                    ui.horizontal(|ui| {
+                        if w.run.started && ui.button("Stop waiting").on_hover_text("Only if the uninstaller is clearly finished or stuck").clicked() {
+                            w.watch.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        if !w.run.started && ui.button("Cancel").clicked() {
+                            close = true;
+                        }
+                    });
                 });
+            }
+            Stage::NotRemoved => {
+                let outcome = w.run.with(|r| r.cloned());
+                let mut forced = false;
+                let mut rescan = false;
+                card(ui, "", |ui| {
+                    match &outcome {
+                        Some(Ok((note, Ok(o)))) => {
+                            if !note.is_empty() {
+                                notice(ui, note, BLUE);
+                            }
+                            let title = if o.stopped_waiting && !o.still_installed {
+                                "You stopped waiting — the program's entry is already gone"
+                            } else if o.stopped_waiting {
+                                "You stopped waiting — the program is still installed"
+                            } else {
+                                "The program was not uninstalled"
+                            };
+                            ui.label(RichText::new(title).size(16.0).strong().color(YELLOW));
+                            ui.label(&o.message);
+                            if !o.waited_for.is_empty() {
+                                ui.label(RichText::new(format!("Uninstaller processes seen: {}", o.waited_for.join(", "))).color(c_dim()).size(12.0));
+                            }
+                            if o.files_remain {
+                                ui.label(RichText::new("Its program files are still on this PC.").color(c_dim()));
+                            }
+                        }
+                        Some(Ok((note, Err(e)))) => {
+                            if !note.is_empty() {
+                                notice(ui, note, BLUE);
+                            }
+                            ui.label(RichText::new("The uninstaller could not run").size(16.0).strong().color(YELLOW));
+                            ui.label(e);
+                        }
+                        _ => {
+                            ui.label("The uninstaller did not report back.");
+                        }
+                    }
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("What would you like to do?").strong());
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("⟳ Try again").on_hover_text("Run the program's uninstaller again").clicked() {
+                            retry = Some(false);
+                        }
+                        if ui.button(RichText::new("🛡 Try again as administrator").color(PURPLE)).on_hover_text("Many uninstallers only work with administrator rights; Windows will ask you to confirm").clicked() {
+                            retry = Some(true);
+                        }
+                        if ui.button(RichText::new("🔍 Forced removal").color(RED)).on_hover_text("Skip the uninstaller: scan for the program's files and registry entries and delete the ones you choose").clicked() {
+                            forced = true;
+                        }
+                        if matches!(&outcome, Some(Ok((_, Ok(o)))) if o.stopped_waiting && !o.still_installed) && ui.button("Look for leftovers").clicked() {
+                            rescan = true;
+                        }
+                        if ui.button("Close").clicked() {
+                            close = true;
+                        }
+                    });
+                });
+                if forced {
+                    w.forced = true;
+                    w.how = "Forced removal".into();
+                }
+                if forced || rescan {
+                    w.scan = Job::default();
+                    w.items.clear();
+                    w.stage = Stage::Scanning;
+                }
             }
             Stage::Scanning => {
                 if let Some(Ok((note, res))) = w.run.with(|r| r.cloned()) {
                     if !note.is_empty() {
                         notice(ui, &note, BLUE);
                     }
-                    if let Err(e) = res {
-                        notice(ui, &e, YELLOW);
+                    match res {
+                        Ok(o) => notice(ui, &format!("✔ {}", o.message), GREEN),
+                        Err(e) => notice(ui, &e, YELLOW),
                     }
                 }
                 card(ui, "", |ui| {
@@ -646,9 +749,9 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
                         notice(ui, &note, BLUE);
                     }
                     match res {
-                        Ok(code) if code != 0 => notice(ui, &format!("The uninstaller ended with code {code} (it may have been cancelled or needed a restart)."), YELLOW),
+                        Ok(o) if w.forced => notice(ui, &format!("Forced removal: {}", o.message), YELLOW),
+                        Ok(o) => notice(ui, &format!("✔ {}", o.message), GREEN),
                         Err(e) => notice(ui, &e, YELLOW),
-                        _ => {}
                     }
                 }
                 ui.horizontal(|ui| {
@@ -752,6 +855,11 @@ fn wizard(app: &mut App, ui: &mut Ui, ctx: &egui::Context) {
     if let Some(h) = history_entry {
         cleanup::add_history(h);
         app.clean.programs.started = false;
+    }
+    if let Some(elevate) = retry {
+        let quiet = app.clean.wizard.as_ref().map(|w| w.quiet).unwrap_or(false);
+        run_pending(app, ctx, Pending::Uninstall { quiet, elevate });
+        return;
     }
     if let Some((n, name)) = confirm_remove {
         ask(app, "Delete leftovers?", format!("Delete {n} leftovers of {name}?\nRegistry keys are exported to a backup first; files and folders go to the Recycle Bin."), Pending::RemoveLeftovers);

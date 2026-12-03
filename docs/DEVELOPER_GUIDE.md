@@ -26,12 +26,13 @@ The debug profile uses `opt-level = 1` for our code and `opt-level = 2` for depe
 | Option | Effect |
 |---|---|
 | `--page <name>` | Open a page (see `page_from_name` in `main.rs`) |
-| `--theme <name>` | Theme for this run |
+| `--theme <name>` | Theme for this run (`aurora`, `aurora-light`, `high-contrast`, …; any case) |
 | `--compact` | Icons-only sidebar |
 | `--view admin` | Show the Admin view layout without elevation (data will be partial) |
 | `--pid <n>` / `--tab <name>` | Pre-select a process and detail tab (`threads`, `modules`, `memory`, `handles`, `security`, …) |
 | `--screenshot <file>` | Draw ≥120 frames after ≥6 samples, save the window as PNG, exit. Opens without focus and behind other windows. |
 | `--leftovers-test <name> <file>` | Write what a leftover scan finds for a program (all three levels, ticked or not) to a text file; deletes nothing |
+| `--uninstall-runner-test "<command>" <file> [program]` | Run any command through `cleanup::uninstall_and_wait` (child/helper tracking, exit codes) and write the outcome; with a program name its entry and folder are used for the "still installed?" check, but its real uninstaller is not run |
 | `--wait <secs>` | With `--screenshot`, wait longer (for slow PowerShell pages) |
 
 Example — check the memory map tab of Explorer:
@@ -67,10 +68,12 @@ src/
   ui/
     mod.rs       App struct, Page enum, NAV table, routing, dialogs, toasts, screenshot handling
     shell.rs     top bar, sidebar, status bar, command palette, shortcuts, preference sync
-    widgets.rs   live theme (Look), apply_prefs, cards, charts, sparklines, bars, JSON tables
-    dashboard.rs overview + custom dashboards (widgets)
-    processes.rs process table, columns, presets, actions, detail tabs, history page
-    perf.rs      CPU / memory / disk / network / GPU pages
+    theme.rs     design tokens: palettes, semantic colours, typography (system fonts), apply_prefs
+    charts.rs    chart engine: shared time window, synced crosshair, event markers, zoom, compare, heatmap
+    widgets.rs   components: panels, metric cards, gauge, segmented, chips, stacked bar, kv, JSON tables
+    dashboard.rs system overview (drag-and-drop sections) + custom dashboards (widgets)
+    processes.rs process explorer: grid, columns, quick filters, actions, inspector + detail tabs, history
+    perf.rs      Performance Observatory: CPU / memory / disk / network / GPU
     manage.rs    system info, services, startup, tasks, drivers, devices, power, adapters, Windows config,
                  snapshots, change impact
     cleanup.rs   clean-up pages (uninstaller wizard, apps, extensions, junk, privacy, shred, backups, tools)
@@ -115,11 +118,25 @@ Reset with `job.started = false` (refresh) or `job = Job::default()`.
 ### Tables
 `widgets::json_table(ui, id, &rows, &[col("Key","Label",width), …], &mut TableState, &tint, height)` gives filtering, sorting and selection for any JSON list. Process and thread tables use `egui_extras::TableBuilder` directly with `row_h()` for density.
 
-### Theme and colours
-Use `c_bg()`, `c_panel()`, `c_card()`, `c_card_hi()`, `c_border()`, `c_text()`, `c_dim()`, `accent()` — never hard-coded greys — so all six themes work. Semantic colours (`CYAN`, `GREEN`, `RED`, …) are constants. `apply_prefs` sets egui visuals from `UiPrefs`; `App::sync_prefs` re-applies whenever `app.prefs` changes and saves it.
+### Design system ("Graphite + Aurora")
+Three layers, all re-exported by `use super::widgets::*`:
+
+| Layer | File | What's in it |
+|---|---|---|
+| Tokens | `ui/theme.rs` | `palette(theme)`, the live `Look`, surface colours `c_bg() c_panel() c_card() c_card_hi() c_border() c_text() c_dim() accent()`, semantic colours (`TELEMETRY`/`CYAN`, `TEAL`, `INTEL`/`PURPLE`, `OK`/`GREEN`, `WARN`/`YELLOW`, `CRIT`/`RED`), `ink(c)` (a colour readable as text on the current theme), `wash(c, k)` (tinted backgrounds), `cat_color`, `score_color`, fonts `f_title() f_mono() f_body()`, `apply_prefs` |
+| Charts | `ui/charts.rs` | `TimeView` (a window of samples), `ChartSpec` + `chart_ex` (`link` for synced crosshairs, `markers`, `compare`, `times`, `zoomable`; returns `ChartOut { zoom, reset, clicked_ago }`), `timeline_markers`, `ago_of`, `heatmap`, `sparkline`, the simple `chart` |
+| Components | `ui/widgets.rs` | `panel` / `card` (glass frame), `title_bar`, `section_label`, `metric_card` (`MetricCard`), `tile`, `gauge`, `segmented`, `chip`, `pill`, `track`, `bar`, `stacked_bar`, `stat` / `stat_row`, `status_dot`, `empty_state`, `fixed_label`, `kv`, JSON tables |
+
+Rules:
+- Never hard-code greys; use the surface functions so every theme (dark, light, high contrast) works. Draw text in a semantic colour through `ink()` so it stays readable on light themes.
+- Values and counters use `f_mono()`; titles use `f_title()`.
+- Charts show sampler data only. A new chart on the Performance page goes through `Ctx::chart` so it joins the shared window, crosshair, markers, zoom and compare.
+- Fonts are loaded at run time from the Windows font folders (Inter / Geist / JetBrains Mono when installed, else Segoe UI, Segoe UI Semibold, Cascadia Mono or Consolas). egui's own fonts stay as fallbacks for symbols, so keep checking new glyphs (see *Glyphs*).
+
+`App::sync_prefs` re-applies `apply_prefs` whenever `app.prefs` changes and saves it.
 
 ### Glyphs
-egui's bundled fonts lack: `● → ↓ ↑ ▸ ▾ ◆ ▲ ▼ ↵ │ ✕ ⬤`. Use `⏺ ➡ ⬇ ⬆ ⏵ ⏷ 💠 🔼 🔽 Enter | ✖`. To test a set of characters:
+The fonts lack: `● → ↓ ↑ ▸ ▾ ◆ ▲ ▼ ↵ │ ✕ ⬤ ✥ ⇆ 🧠 🩺 🧵 🧩 🧭`. Use `⏺ ➡ ⬇ ⬆ ⏵ ⏷ 💠 🔼 🔽 Enter | ✖ ☰ 📉`. To test a set of characters:
 ```powershell
 Start-Process target\debug\advanced_taskmanager.exe -Environment @{ DTM_GLYPHS = "★☆⌨" } -Wait
 Get-Content glyphs_missing.txt

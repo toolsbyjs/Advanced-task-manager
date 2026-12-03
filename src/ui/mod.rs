@@ -10,7 +10,9 @@ pub mod manage;
 pub mod perf;
 pub mod processes;
 pub mod settings;
+pub mod charts;
 pub mod shell;
+pub mod theme;
 pub mod widgets;
 
 use crate::collector::{self, Shared};
@@ -87,11 +89,11 @@ const fn pi(page: Page, icon: &'static str, label: &'static str, admin_only: boo
 }
 
 pub const NAV: &[(&str, &[PageInfo])] = &[
-    ("OVERVIEW", &[pi(Page::Dashboard, "🏠", "Dashboard", false), pi(Page::CustomDash, "📋", "My dashboards", false)]),
+    ("OVERVIEW", &[pi(Page::Dashboard, "🏠", "System overview", false), pi(Page::CustomDash, "📋", "My dashboards", false)]),
     (
         "MONITOR",
         &[
-            pi(Page::Processes, "☰", "Processes", false),
+            pi(Page::Processes, "☰", "Process explorer", false),
             pi(Page::Performance, "📈", "Performance", false),
             pi(Page::History, "⟲", "Process history", false),
             pi(Page::SystemInfo, "🖥", "System information", false),
@@ -132,7 +134,7 @@ pub const NAV: &[(&str, &[PageInfo])] = &[
             pi(Page::Handles, "🔗", "Kernel objects", true),
             pi(Page::Etw, "⚡", "Live system events", true),
             pi(Page::Events, "📜", "Event Viewer", false),
-            pi(Page::Timeline, "⏱", "Diagnostics timeline", false),
+            pi(Page::Timeline, "⏱", "Event timeline", false),
             pi(Page::Recording, "⏺", "Recording", false),
             pi(Page::Graphs, "📊", "Historical graphs", false),
             pi(Page::Sensors, "♨", "Hardware sensors", false),
@@ -142,7 +144,7 @@ pub const NAV: &[(&str, &[PageInfo])] = &[
     (
         "INSIGHTS",
         &[
-            pi(Page::Health, "❤", "Health report", false),
+            pi(Page::Health, "❤", "Health intelligence", false),
             pi(Page::Bottlenecks, "⛔", "Bottlenecks", false),
             pi(Page::Behaviour, "💡", "Process behaviour", false),
             pi(Page::Leaks, "💧", "Leak candidates", false),
@@ -260,8 +262,19 @@ impl App {
         }
         let shared = collector::start(cc.egui_ctx.clone(), elevated);
         let mut prefs = shared.lock().unwrap().config.ui.clone();
+        if prefs.design_rev < 2 {
+            // First start with the Graphite + Aurora design: people on the old default look
+            // move to the new one; anyone who picked something else keeps their choice.
+            if prefs.theme == "Midnight" {
+                prefs.theme = "Aurora".into();
+            }
+            if prefs.accent == [56, 189, 248] {
+                prefs.accent = [34, 211, 238];
+            }
+            prefs.design_rev = 2;
+        }
         if let Some(t) = &opts.theme {
-            prefs.theme = t.clone();
+            prefs.theme = theme_named(t).map(str::to_string).unwrap_or_else(|| t.clone());
         }
         if opts.compact {
             prefs.nav_compact = true;

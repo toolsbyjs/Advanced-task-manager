@@ -1,452 +1,364 @@
-//! Reusable drawing pieces: theme, cards, charts, sparklines, bars and tables.
+//! Component library of the "Graphite + Aurora" design system: panels, metric cards,
+//! gauges, segmented controls, chips, stacked bars, key/value lists and JSON tables.
+//! Tokens (colours, fonts) are in `theme.rs`, charts in `charts.rs`; both are re-exported
+//! here so pages only need `use super::widgets::*`.
 
-use crate::collector::Severity;
+pub use super::charts::*;
+pub use super::theme::*;
 use crate::util::{self, json_str, Ring};
-use egui::{Align2, Color32, FontId, Pos2, Rect, RichText, Rounding, Sense, Shape, Stroke, Ui, Vec2};
+use egui::{Align2, Color32, CursorIcon, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, Vec2};
 use serde_json::Value;
 
-pub const CYAN: Color32 = Color32::from_rgb(56, 189, 248);
-pub const BLUE: Color32 = Color32::from_rgb(96, 140, 255);
-pub const PURPLE: Color32 = Color32::from_rgb(168, 120, 255);
-pub const GREEN: Color32 = Color32::from_rgb(74, 222, 128);
-pub const ORANGE: Color32 = Color32::from_rgb(251, 146, 60);
-pub const YELLOW: Color32 = Color32::from_rgb(250, 204, 21);
-pub const RED: Color32 = Color32::from_rgb(248, 113, 113);
-pub const PINK: Color32 = Color32::from_rgb(244, 114, 182);
-pub const TEAL: Color32 = Color32::from_rgb(45, 212, 191);
+// ------------------------------------------------------------ surfaces
 
-// ------------------------------------------------------------ live theme
-
-/// The look currently in use (colours, chart style, density); changed from Settings.
-#[derive(Clone, Copy, Debug)]
-pub struct Look {
-    pub bg: Color32,
-    pub panel: Color32,
-    pub card: Color32,
-    pub card_hi: Color32,
-    pub border: Color32,
-    pub text: Color32,
-    pub dim: Color32,
-    pub accent: Color32,
-    pub light: bool,
-    pub fill: bool,
-    pub grid: bool,
-    pub smooth: bool,
-    pub line: f32,
-    pub row_h: f32,
-    pub rounding: f32,
-    pub heat: bool,
-    pub row_colors: bool,
-    pub net_bits: bool,
-}
-
-impl Look {
-    pub const DEFAULT: Look = Look {
-        bg: Color32::from_rgb(13, 17, 23),
-        panel: Color32::from_rgb(22, 27, 34),
-        card: Color32::from_rgb(28, 34, 43),
-        card_hi: Color32::from_rgb(36, 44, 56),
-        border: Color32::from_rgb(48, 56, 68),
-        text: Color32::from_rgb(220, 226, 235),
-        dim: Color32::from_rgb(139, 150, 165),
-        accent: Color32::from_rgb(56, 189, 248),
-        light: false,
-        fill: true,
-        grid: true,
-        smooth: false,
-        line: 1.6,
-        row_h: 21.0,
-        rounding: 10.0,
-        heat: true,
-        row_colors: true,
-        net_bits: true,
-    };
-}
-
-static LOOK: std::sync::RwLock<Look> = std::sync::RwLock::new(Look::DEFAULT);
-
-pub fn look() -> Look {
-    *LOOK.read().unwrap()
-}
-pub fn c_bg() -> Color32 {
-    look().bg
-}
-pub fn c_panel() -> Color32 {
-    look().panel
-}
-pub fn c_card() -> Color32 {
-    look().card
-}
-pub fn c_card_hi() -> Color32 {
-    look().card_hi
-}
-pub fn c_border() -> Color32 {
-    look().border
-}
-pub fn c_text() -> Color32 {
-    look().text
-}
-pub fn c_dim() -> Color32 {
-    look().dim
-}
-pub fn accent() -> Color32 {
-    look().accent
-}
-pub fn row_h() -> f32 {
-    look().row_h
-}
-
-pub const THEMES: [&str; 6] = ["Midnight", "Graphite", "Ocean", "Forest", "Light", "High contrast"];
-pub const ACCENTS: [(&str, [u8; 3]); 8] = [
-    ("Sky", [56, 189, 248]),
-    ("Violet", [168, 120, 255]),
-    ("Emerald", [52, 211, 153]),
-    ("Amber", [251, 191, 36]),
-    ("Rose", [251, 113, 133]),
-    ("Orange", [251, 146, 60]),
-    ("Indigo", [129, 140, 248]),
-    ("Teal", [45, 212, 191]),
-];
-pub const DENSITIES: [&str; 3] = ["Compact", "Comfortable", "Spacious"];
-
-fn palette(theme: &str) -> [Color32; 7] {
-    let c = Color32::from_rgb;
-    match theme {
-        "Graphite" => [c(18, 18, 20), c(26, 26, 29), c(33, 33, 37), c(44, 44, 49), c(58, 58, 64), c(230, 230, 232), c(150, 150, 158)],
-        "Ocean" => [c(7, 18, 28), c(11, 27, 41), c(15, 35, 53), c(22, 48, 70), c(34, 66, 92), c(214, 232, 245), c(128, 160, 184)],
-        "Forest" => [c(10, 20, 15), c(15, 28, 21), c(20, 37, 28), c(28, 50, 38), c(42, 70, 54), c(220, 236, 226), c(138, 168, 150)],
-        "Light" => [c(234, 238, 244), c(247, 248, 251), c(255, 255, 255), c(229, 236, 246), c(208, 214, 224), c(26, 32, 40), c(96, 106, 122)],
-        "High contrast" => [c(0, 0, 0), c(8, 8, 8), c(14, 14, 14), c(40, 40, 40), c(210, 210, 210), c(255, 255, 255), c(215, 215, 215)],
-        _ => [c(13, 17, 23), c(22, 27, 34), c(28, 34, 43), c(36, 44, 56), c(48, 56, 68), c(220, 226, 235), c(139, 150, 165)],
+/// The frame of a floating panel: card fill, hairline border, soft shadow ("glass").
+pub fn panel_frame() -> egui::Frame {
+    let l = look();
+    let mut f = egui::Frame::none().fill(l.card).rounding(l.rounding).stroke(Stroke::new(1.0, l.border)).inner_margin(egui::Margin::same(12.0));
+    if l.glass {
+        f = f.shadow(egui::Shadow { offset: Vec2::new(0.0, 3.0), blur: 14.0, spread: 0.0, color: Color32::from_black_alpha(if l.light { 14 } else { 70 }) });
     }
+    f
 }
 
-/// Apply the person's appearance preferences to egui and to the live look.
-pub fn apply_prefs(ctx: &egui::Context, p: &crate::config::UiPrefs) {
-    let [bg, panel, card, card_hi, border, text, dim] = palette(&p.theme);
-    let light = p.theme == "Light";
-    let accent = Color32::from_rgb(p.accent[0], p.accent[1], p.accent[2]);
-    let (row_h, spacing_y, pad) = match p.density.as_str() {
-        "Compact" => (18.0, 3.0, Vec2::new(7.0, 2.0)),
-        "Spacious" => (26.0, 9.0, Vec2::new(12.0, 6.0)),
-        _ => (21.0, 6.0, Vec2::new(10.0, 4.0)),
-    };
-    *LOOK.write().unwrap() = Look {
-        bg,
-        panel,
-        card,
-        card_hi,
-        border,
-        text,
-        dim,
-        accent,
-        light,
-        fill: p.chart_fill,
-        grid: p.chart_grid,
-        smooth: p.chart_smooth,
-        line: p.line_width.clamp(0.5, 4.0),
-        row_h,
-        rounding: p.rounding.clamp(0.0, 16.0),
-        heat: p.heat_colors,
-        row_colors: p.row_colors,
-        net_bits: p.net_bits,
-    };
-    ctx.set_theme(if light { egui::Theme::Light } else { egui::Theme::Dark });
-    let mut v = if light { egui::Visuals::light() } else { egui::Visuals::dark() };
-    let strong = if light { Color32::BLACK } else { Color32::WHITE };
-    let r = Rounding::same((p.rounding * 0.6).clamp(0.0, 10.0));
-    v.panel_fill = panel;
-    v.window_fill = panel;
-    v.extreme_bg_color = bg;
-    v.faint_bg_color = card_hi.gamma_multiply(if light { 0.6 } else { 0.5 });
-    v.override_text_color = None;
-    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, text);
-    v.widgets.inactive.fg_stroke = Stroke::new(1.0, text);
-    v.widgets.hovered.fg_stroke = Stroke::new(1.5, strong);
-    v.widgets.active.fg_stroke = Stroke::new(2.0, strong);
-    v.widgets.open.fg_stroke = Stroke::new(1.0, strong);
-    v.selection.bg_fill = accent.gamma_multiply(if light { 0.35 } else { 0.45 });
-    v.selection.stroke = Stroke::new(1.0, accent);
-    v.hyperlink_color = accent;
-    v.window_rounding = Rounding::same(p.rounding.clamp(0.0, 16.0));
-    v.widgets.noninteractive.bg_fill = card;
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border);
-    v.widgets.inactive.bg_fill = card_hi;
-    v.widgets.inactive.weak_bg_fill = card_hi;
-    v.widgets.inactive.rounding = r;
-    v.widgets.hovered.bg_fill = card_hi.lerp_to_gamma(accent, 0.25);
-    v.widgets.hovered.weak_bg_fill = card_hi.lerp_to_gamma(accent, 0.25);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, accent.gamma_multiply(0.6));
-    v.widgets.hovered.rounding = r;
-    v.widgets.active.bg_fill = accent.gamma_multiply(0.6);
-    v.widgets.active.weak_bg_fill = accent.gamma_multiply(0.6);
-    v.widgets.active.rounding = r;
-    v.widgets.open.rounding = r;
-    v.window_shadow.color = Color32::from_black_alpha(if light { 40 } else { 120 });
-    ctx.set_visuals(v);
-    let mut style = (*ctx.style()).clone();
-    let fs = p.font_size.clamp(10.0, 20.0);
-    style.spacing.item_spacing = Vec2::new(8.0, spacing_y);
-    style.spacing.button_padding = pad;
-    style.spacing.interact_size.y = (row_h + 1.0).max(18.0);
-    style.animation_time = if p.animations { 0.12 } else { 0.0 };
-    style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(fs));
-    style.text_styles.insert(egui::TextStyle::Button, FontId::proportional(fs));
-    style.text_styles.insert(egui::TextStyle::Small, FontId::proportional((fs - 2.5).max(9.0)));
-    style.text_styles.insert(egui::TextStyle::Heading, FontId::proportional(fs + 6.5));
-    style.text_styles.insert(egui::TextStyle::Monospace, FontId::monospace(fs - 1.0));
-    ctx.set_style(style);
-    if (ctx.zoom_factor() - p.zoom).abs() > 0.001 {
-        ctx.set_zoom_factor(p.zoom.clamp(0.6, 2.5));
+/// Faint top highlight that gives panels their glassy edge.
+fn sheen(ui: &Ui, rect: Rect) {
+    let l = look();
+    if !l.glass || l.contrast {
+        return;
     }
-}
-
-/// Network speed in the unit the person picked (bits or bytes per second).
-pub fn net_rate(bytes_per_sec: f64) -> String {
-    if look().net_bits {
-        util::fmt_bits(bytes_per_sec)
-    } else {
-        util::fmt_rate(bytes_per_sec)
-    }
-}
-pub fn sev_color(s: Severity) -> Color32 {
-    match s {
-        Severity::Info => BLUE,
-        Severity::Warning => YELLOW,
-        Severity::Critical => RED,
-    }
-}
-
-pub fn sev_label(s: Severity) -> &'static str {
-    match s {
-        Severity::Info => "Info",
-        Severity::Warning => "Warning",
-        Severity::Critical => "Critical",
-    }
-}
-
-pub fn load_color(pct: f32) -> Color32 {
-    if pct >= 90.0 {
-        RED
-    } else if pct >= 70.0 {
-        ORANGE
-    } else if pct >= 40.0 {
-        YELLOW
-    } else {
-        GREEN
-    }
-}
-
-/// Heat tint for table cells (like Task Manager's yellow ➡ orange ➡ red).
-pub fn heat(pct: f32) -> Color32 {
-    let p = (pct / 100.0).clamp(0.0, 1.0);
-    if p < 0.04 {
-        return Color32::TRANSPARENT;
-    }
-    let a = (20.0 + p * 150.0) as u8;
-    if p < 0.5 {
-        Color32::from_rgba_unmultiplied(250, 204, 21, a)
-    } else if p < 0.8 {
-        Color32::from_rgba_unmultiplied(251, 146, 60, a)
-    } else {
-        Color32::from_rgba_unmultiplied(248, 113, 113, a)
-    }
+    let r = l.rounding;
+    let a = Pos2::new(rect.left() + r, rect.top() + 0.5);
+    let b = Pos2::new(rect.right() - r, rect.top() + 0.5);
+    let c = if l.light { Color32::from_white_alpha(200) } else { Color32::from_white_alpha(14) };
+    ui.painter().line_segment([a, b], Stroke::new(1.0, c));
 }
 
 pub fn card<R>(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Frame::none()
-        .fill(c_card())
-        .rounding(look().rounding)
-        .stroke(Stroke::new(1.0, c_border()))
-        .inner_margin(egui::Margin::same(12.0))
-        .show(ui, |ui| {
-            if !title.is_empty() {
-                ui.label(RichText::new(title).strong().size(14.0).color(c_text()));
-                ui.add_space(4.0);
-            }
-            add(ui)
-        })
-        .inner
+    let r = panel_frame().show(ui, |ui| {
+        if !title.is_empty() {
+            ui.label(RichText::new(title).font(f_title(13.5)).color(c_text()));
+            ui.add_space(4.0);
+        }
+        add(ui)
+    });
+    sheen(ui, r.response.rect);
+    r.inner
+}
+
+/// A panel with a title, an optional subtitle and actions on the right of its header.
+pub fn panel<R>(ui: &mut Ui, title: &str, subtitle: &str, actions: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> R {
+    let r = panel_frame().show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new(title).font(f_title(13.5)).color(c_text()));
+                if !subtitle.is_empty() {
+                    ui.label(RichText::new(subtitle).color(c_dim()).size(11.0));
+                }
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), actions);
+        });
+        ui.add_space(6.0);
+        add(ui)
+    });
+    sheen(ui, r.response.rect);
+    r.inner
+}
+
+/// A left-aligned label in a fixed-width slot, truncated with … when too long.
+pub fn fixed_label(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
+    ui.allocate_ui_with_layout(Vec2::new(width, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_width(width);
+        ui.add(egui::Label::new(text).truncate())
+    })
+    .inner
+}
+
+/// Small upper-case group label ("LIVE TELEMETRY").
+pub fn section_label(ui: &mut Ui, text: &str) {
+    ui.label(RichText::new(text.to_uppercase()).size(10.5).color(c_dim()).extra_letter_spacing(0.8));
 }
 
 pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(title).size(22.0).strong());
-    });
+    ui.label(RichText::new(title).font(f_title(22.0)).color(c_text()));
     if !subtitle.is_empty() {
         ui.label(RichText::new(subtitle).color(c_dim()));
     }
     ui.add_space(6.0);
 }
 
+/// Page title with controls on the right (time range, actions).
+pub fn title_bar(ui: &mut Ui, title: &str, subtitle: &str, right: impl FnOnce(&mut Ui)) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(title).font(f_title(22.0)).color(c_text()));
+        if !subtitle.is_empty() {
+            ui.add_space(6.0);
+            ui.label(RichText::new(subtitle).color(c_dim()));
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right);
+    });
+    ui.add_space(6.0);
+}
+
 pub fn pill(ui: &mut Ui, text: &str, color: Color32) {
     egui::Frame::none()
-        .fill(color.gamma_multiply(0.18))
+        .fill(wash(color, 0.16))
+        .stroke(Stroke::new(1.0, wash(color, 0.35)))
         .rounding(9.0)
+        .inner_margin(egui::Margin::symmetric(7.0, 1.0))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).color(ink(color)).size(11.0).strong());
+        });
+}
+
+/// A filter chip that can be toggled; returns true when clicked.
+pub fn chip(ui: &mut Ui, text: &str, color: Color32, on: bool) -> bool {
+    let fill = if on { wash(color, 0.22) } else { Color32::TRANSPARENT };
+    let stroke = if on { wash(color, 0.7) } else { c_border() };
+    let r = egui::Frame::none()
+        .fill(fill)
+        .stroke(Stroke::new(1.0, stroke))
+        .rounding(10.0)
         .inner_margin(egui::Margin::symmetric(8.0, 2.0))
         .show(ui, |ui| {
-            ui.label(RichText::new(text).color(color).size(11.5).strong());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(RichText::new("⏺").size(9.0).color(if on { color } else { c_dim() }));
+                ui.label(RichText::new(text).size(11.5).color(if on { c_text() } else { c_dim() }));
+            });
         });
+    r.response.interact(Sense::click()).on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
 
 pub fn notice(ui: &mut Ui, text: &str, color: Color32) {
     egui::Frame::none()
-        .fill(color.gamma_multiply(0.12))
-        .stroke(Stroke::new(1.0, color.gamma_multiply(0.5)))
-        .rounding(8.0)
+        .fill(wash(color, 0.10))
+        .stroke(Stroke::new(1.0, wash(color, 0.45)))
+        .rounding(look().rounding * 0.8)
         .inner_margin(egui::Margin::symmetric(10.0, 6.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(text).color(color));
+            ui.label(RichText::new(text).color(ink(color)));
         });
 }
 
-/// Horizontal usage bar with text on top.
+/// An empty or "nothing to show" message, centred in its space.
+pub fn empty_state(ui: &mut Ui, icon: &str, title: &str, text: &str) {
+    ui.vertical_centered(|ui| {
+        ui.add_space(10.0);
+        ui.label(RichText::new(icon).size(26.0).color(c_dim()));
+        ui.label(RichText::new(title).font(f_title(14.0)).color(c_text()));
+        if !text.is_empty() {
+            ui.label(RichText::new(text).color(c_dim()).size(12.0));
+        }
+        ui.add_space(10.0);
+    });
+}
+
+/// Horizontal usage bar with the value written on it.
 pub fn bar(ui: &mut Ui, frac: f32, color: Color32, text: &str, width: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 16.0), Sense::hover());
     let p = ui.painter();
     p.rect_filled(rect, 4.0, c_bg());
     let mut fill = rect;
     fill.set_width(rect.width() * frac.clamp(0.0, 1.0));
-    p.rect_filled(fill, 4.0, color.gamma_multiply(0.85));
-    p.text(rect.center(), Align2::CENTER_CENTER, text, FontId::proportional(11.0), c_text());
+    p.rect_filled(fill, 4.0, color.gamma_multiply(if look().light { 0.55 } else { 0.7 }));
+    p.text(rect.center(), Align2::CENTER_CENTER, text, f_mono(10.5), c_text());
 }
 
-pub fn sparkline(ui: &mut Ui, data: &[f32], color: Color32, size: Vec2, max: Option<f32>) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
-    draw_series(ui.painter(), rect, data, color, max.unwrap_or_else(|| data.iter().cloned().fold(1e-6, f32::max)), true, data.len().max(2));
+/// Thin progress track (no text).
+pub fn track(ui: &mut Ui, frac: f32, color: Color32, width: f32, height: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, height / 2.0, c_card_hi());
+    let mut fill = rect;
+    fill.set_width(rect.width() * frac.clamp(0.0, 1.0));
+    if fill.width() > 0.5 {
+        p.rect_filled(fill, height / 2.0, color);
+    }
     resp
 }
 
-fn draw_series(p: &egui::Painter, rect: Rect, data: &[f32], color: Color32, max: f32, fill: bool, points: usize) {
-    if data.len() < 2 {
-        return;
-    }
-    let max = max.max(1e-6);
-    let step = rect.width() / (points.max(2) - 1) as f32;
-    let offset = points.saturating_sub(data.len());
-    let pts: Vec<Pos2> = data
-        .iter()
-        .enumerate()
-        .map(|(i, &v)| {
-            let x = rect.left() + (i + offset) as f32 * step;
-            let y = rect.bottom() - (v / max).clamp(0.0, 1.0) * rect.height();
-            Pos2::new(x, y)
-        })
-        .collect();
-    let pts = if look().smooth { smooth(&pts) } else { pts };
-    if fill && look().fill {
-        let mut mesh = egui::Mesh::default();
-        let top = color.gamma_multiply(0.35);
-        let bot = color.gamma_multiply(0.04);
-        for w in pts.windows(2) {
-            let i = mesh.vertices.len() as u32;
-            mesh.colored_vertex(w[0], top);
-            mesh.colored_vertex(w[1], top);
-            mesh.colored_vertex(Pos2::new(w[1].x, rect.bottom()), bot);
-            mesh.colored_vertex(Pos2::new(w[0].x, rect.bottom()), bot);
-            mesh.add_triangle(i, i + 1, i + 2);
-            mesh.add_triangle(i, i + 2, i + 3);
-        }
-        p.add(Shape::mesh(mesh));
-    }
-    p.add(Shape::line(pts, Stroke::new(look().line, color)));
+/// A small coloured status dot.
+pub fn status_dot(ui: &mut Ui, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+    ui.painter().circle_filled(rect.center(), 4.0, color);
+    ui.painter().circle_stroke(rect.center(), 4.0 + 2.0, Stroke::new(2.0, color.gamma_multiply(0.25)));
 }
 
-pub struct Series<'a> {
-    pub data: Vec<f32>,
-    pub color: Color32,
+// ------------------------------------------------------------ metrics
+
+/// One big number with label, unit, caption, status and a sparkline.
+pub struct MetricCard<'a> {
+    pub icon: &'a str,
     pub label: &'a str,
+    pub value: String,
+    pub unit: &'a str,
+    pub sub: String,
+    pub color: Color32,
+    pub data: &'a [f32],
+    pub max: Option<f32>,
+    pub selected: bool,
+    /// Status colour shown as a dot (green / amber / red); None hides it.
+    pub status: Option<Color32>,
 }
 
-/// Line chart with grid, legend and hover read-out.
-pub fn chart(ui: &mut Ui, series: &[Series], height: f32, fixed_max: Option<f32>, points: usize, fmt: &dyn Fn(f32) -> String) {
-    let width = ui.available_width().max(100.0);
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
-    let p = ui.painter_at(rect.expand(2.0));
-    p.rect_filled(rect, 6.0, c_bg());
-    let max = fixed_max.unwrap_or_else(|| {
-        let m = series.iter().flat_map(|s| s.data.iter().cloned()).fold(0.0, f32::max);
-        nice_max(m)
-    });
-    let plot = Rect::from_min_max(Pos2::new(rect.left() + 4.0, rect.top() + 6.0), Pos2::new(rect.right() - 4.0, rect.bottom() - 4.0));
-    for i in (1..4).filter(|_| look().grid) {
-        let y = plot.top() + plot.height() * i as f32 / 4.0;
-        p.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, c_border().gamma_multiply(0.45)));
+pub fn metric_card(ui: &mut Ui, m: &MetricCard) -> egui::Response {
+    let w = ui.available_width();
+    let l = look();
+    let id = ui.next_auto_id();
+    let hovered = ui.ctx().data(|d| d.get_temp::<bool>(id.with("hov"))).unwrap_or(false);
+    let fill = if m.selected { l.card_hi } else if hovered { l.card.lerp_to_gamma(l.card_hi, 0.6) } else { l.card };
+    let stroke = if m.selected { Stroke::new(1.5, m.color.gamma_multiply(0.9)) } else if hovered { Stroke::new(1.0, m.color.gamma_multiply(0.5)) } else { Stroke::new(1.0, l.border) };
+    let mut frame = panel_frame().fill(fill).stroke(stroke).inner_margin(egui::Margin::same(11.0));
+    if m.selected {
+        frame = frame.shadow(egui::Shadow { offset: Vec2::ZERO, blur: 16.0, spread: 0.0, color: m.color.gamma_multiply(if l.light { 0.18 } else { 0.22 }) });
     }
-    for i in (1..12).filter(|_| look().grid) {
-        let x = plot.left() + plot.width() * i as f32 / 12.0;
-        p.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, c_border().gamma_multiply(0.25)));
-    }
-    for s in series {
-        let d: Vec<f32> = if s.data.len() > points { s.data[s.data.len() - points..].to_vec() } else { s.data.clone() };
-        draw_series(&p, plot, &d, s.color, max, true, points);
-    }
-    p.text(Pos2::new(plot.right() - 4.0, plot.top() + 2.0), Align2::RIGHT_TOP, fmt(max), FontId::proportional(10.5), c_dim());
-    // legend
-    let mut x = plot.left() + 6.0;
-    for s in series {
-        if s.label.is_empty() {
-            continue;
-        }
-        let last = s.data.last().copied().unwrap_or(0.0);
-        let txt = format!("{} {}", s.label, fmt(last));
-        p.circle_filled(Pos2::new(x + 4.0, plot.top() + 9.0), 4.0, s.color);
-        let r = p.text(Pos2::new(x + 12.0, plot.top() + 2.0), Align2::LEFT_TOP, txt, FontId::proportional(11.0), c_text());
-        x = r.right() + 14.0;
-    }
-    if let Some(pos) = resp.hover_pos() {
-        let step = plot.width() / (points.max(2) - 1) as f32;
-        let idx_from_right = ((plot.right() - pos.x) / step).round() as usize;
-        p.line_segment([Pos2::new(pos.x, plot.top()), Pos2::new(pos.x, plot.bottom())], Stroke::new(1.0, c_dim()));
-        let mut lines = vec![];
-        for s in series {
-            if idx_from_right < s.data.len() {
-                let v = s.data[s.data.len() - 1 - idx_from_right];
-                lines.push(format!("{}: {}", if s.label.is_empty() { "value" } else { s.label }, fmt(v)));
+    let r = frame.show(ui, |ui| {
+        ui.set_width((w - 24.0).max(60.0));
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
+            if !m.icon.is_empty() {
+                ui.label(RichText::new(m.icon).size(12.0).color(m.color));
             }
-        }
-        lines.push(format!("{} samples ago", idx_from_right));
-        egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), egui::Id::new("chart_tip").with(rect.min.x as i32).with(rect.min.y as i32), |ui| {
-            for l in lines {
-                ui.label(l);
+            ui.label(RichText::new(m.label).size(12.0).color(c_dim()));
+            if let Some(sc) = m.status {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| status_dot(ui, sc));
             }
         });
-    }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
+            ui.label(RichText::new(&m.value).font(f_mono(22.0)).color(c_text()));
+            if !m.unit.is_empty() {
+                ui.label(RichText::new(m.unit).font(f_mono(12.0)).color(c_dim()));
+            }
+        });
+        ui.add(egui::Label::new(RichText::new(&m.sub).size(11.0).color(c_dim())).truncate());
+        ui.add_space(2.0);
+        sparkline(ui, m.data, m.color, Vec2::new(ui.available_width(), 34.0), m.max);
+    });
+    sheen(ui, r.response.rect);
+    let resp = r.response.interact(Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    ui.ctx().data_mut(|d| d.insert_temp(id.with("hov"), resp.hovered()));
+    resp
 }
 
-/// Light smoothing (3-point average) for chart lines.
-fn smooth(pts: &[Pos2]) -> Vec<Pos2> {
-    if pts.len() < 3 {
-        return pts.to_vec();
-    }
-    let mut out = Vec::with_capacity(pts.len());
-    out.push(pts[0]);
-    for w in pts.windows(3) {
-        out.push(Pos2::new(w[1].x, (w[0].y + w[1].y * 2.0 + w[2].y) / 4.0));
-    }
-    out.push(pts[pts.len() - 1]);
-    out
+/// Big tile with a value, a caption and a sparkline (compact metric card).
+pub fn tile(ui: &mut Ui, title: &str, value: &str, sub: &str, color: Color32, data: &[f32], max: Option<f32>, selected: bool) -> egui::Response {
+    metric_card(ui, &MetricCard { icon: "", label: title, value: value.to_string(), unit: "", sub: sub.to_string(), color, data, max, selected, status: None })
 }
 
-pub fn nice_max(m: f32) -> f32 {
-    if m <= 0.0 {
-        return 1.0;
+/// Label above a monospaced value.
+pub fn stat(ui: &mut Ui, label: &str, value: &str, color: Color32) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.label(RichText::new(label).size(10.5).color(c_dim()));
+        ui.label(RichText::new(value).font(f_mono(14.0)).color(color));
+    });
+}
+
+/// A row of stats, spread over the available width.
+pub fn stat_row(ui: &mut Ui, stats: &[(&str, String, Color32)]) {
+    if stats.is_empty() {
+        return;
     }
-    let exp = m.log10().floor();
-    let base = 10f32.powf(exp);
-    let n = m / base;
-    let nice = if n <= 1.0 {
-        1.0
-    } else if n <= 2.0 {
-        2.0
-    } else if n <= 5.0 {
-        5.0
-    } else {
-        10.0
+    ui.columns(stats.len(), |cols| {
+        for (i, (l, v, c)) in stats.iter().enumerate() {
+            stat(&mut cols[i], l, v, *c);
+        }
+    });
+}
+
+/// Segmented control; returns true when the value changed.
+pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> bool {
+    let mut changed = false;
+    let l = look();
+    egui::Frame::none().fill(l.bg).stroke(Stroke::new(1.0, l.border)).rounding(l.rounding * 0.8).inner_margin(egui::Margin::same(2.0)).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            // In a right-to-left toolbar the options are laid out from the right: reverse them
+            // so they still read left to right.
+            let rtl = ui.layout().main_dir() == egui::Direction::RightToLeft;
+            let ordered: Vec<&(T, &str)> = if rtl { options.iter().rev().collect() } else { options.iter().collect() };
+            for (v, label) in ordered {
+                let on = *value == *v;
+                let txt = RichText::new(*label).size(12.0).color(if on { c_text() } else { c_dim() });
+                let b = egui::Button::new(txt).fill(if on { l.card_hi } else { Color32::TRANSPARENT }).stroke(if on { Stroke::new(1.0, accent().gamma_multiply(0.6)) } else { Stroke::NONE }).rounding(l.rounding * 0.6);
+                if ui.add(b).clicked() && !on {
+                    *value = *v;
+                    changed = true;
+                }
+            }
+        });
+    });
+    changed
+}
+
+/// Ring gauge for a 0–100 score; returns its response (clickable).
+pub fn gauge(ui: &mut Ui, value: f32, size: f32, color: Color32, center: &str, caption: &str) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+    let p = ui.painter();
+    let c = rect.center();
+    let rad = size * 0.42;
+    let width = (size * 0.075).max(5.0);
+    let start = std::f32::consts::PI * 0.75;
+    let sweep = std::f32::consts::PI * 1.5;
+    let arc = |frac: f32| -> Vec<Pos2> {
+        let n = (64.0 * frac).max(2.0) as usize;
+        (0..=n).map(|i| {
+            let a = start + sweep * frac * i as f32 / n as f32;
+            Pos2::new(c.x + rad * a.cos(), c.y + rad * a.sin())
+        }).collect()
     };
-    nice * base
+    p.add(Shape::line(arc(1.0), Stroke::new(width, c_card_hi())));
+    let frac = (value / 100.0).clamp(0.0, 1.0);
+    if frac > 0.005 {
+        // soft glow under the value arc
+        p.add(Shape::line(arc(frac), Stroke::new(width * 2.2, color.gamma_multiply(0.12))));
+        p.add(Shape::line(arc(frac), Stroke::new(width, color)));
+    }
+    p.text(c - Vec2::new(0.0, size * 0.04), Align2::CENTER_CENTER, center, f_mono(size * 0.27), c_text());
+    if !caption.is_empty() {
+        p.text(c + Vec2::new(0.0, size * 0.2), Align2::CENTER_CENTER, caption, f_body((size * 0.085).max(10.0)), ink(color));
+    }
+    resp
 }
+
+/// One horizontal bar split into labelled parts with a legend and per-part tooltips.
+pub fn stacked_bar(ui: &mut Ui, parts: &[(&str, f32, Color32)], total: f32, height: f32, fmt: &dyn Fn(f32) -> String) {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 4.0, c_bg());
+    let total = total.max(1e-6);
+    let mut x = rect.left();
+    let mut hover: Option<usize> = None;
+    for (i, (_, v, c)) in parts.iter().enumerate() {
+        let w = rect.width() * (v / total).clamp(0.0, 1.0);
+        let r = Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(w, rect.height()));
+        p.rect_filled(r.shrink2(Vec2::new(0.5, 0.0)), 3.0, c.gamma_multiply(if look().light { 0.75 } else { 0.85 }));
+        if w > 60.0 {
+            p.text(r.left_center() + Vec2::new(6.0, 0.0), Align2::LEFT_CENTER, fmt(*v), f_mono(10.5), Color32::from_black_alpha(220));
+        }
+        if resp.hover_pos().map(|h| r.contains(h)).unwrap_or(false) {
+            hover = Some(i);
+        }
+        x += w;
+    }
+    if let Some(i) = hover {
+        let (l, v, _) = parts[i];
+        resp.on_hover_text(format!("{l}: {} ({:.1}%)", fmt(v), v / total * 100.0));
+    }
+    ui.horizontal_wrapped(|ui| {
+        for (l, v, c) in parts {
+            ui.label(RichText::new("■").color(*c));
+            ui.label(RichText::new(*l).color(c_dim()).size(11.5));
+            ui.label(RichText::new(fmt(*v)).font(f_mono(11.5)));
+            ui.add_space(8.0);
+        }
+    });
+}
+
+// ------------------------------------------------------------ formatting
 
 pub fn pct(v: f32) -> String {
     format!("{v:.0}%")
@@ -464,37 +376,11 @@ pub fn ring_vec(r: &Ring, n: usize) -> Vec<f32> {
     r.to_vec(n)
 }
 
-/// Big tile with a value, a caption and a sparkline.
-pub fn tile(ui: &mut Ui, title: &str, value: &str, sub: &str, color: Color32, data: &[f32], max: Option<f32>, selected: bool) -> egui::Response {
-    let w = ui.available_width();
-    let fill = if selected { c_card_hi() } else { c_card() };
-    let r = egui::Frame::none()
-        .fill(fill)
-        .rounding(10.0)
-        .stroke(Stroke::new(if selected { 1.5 } else { 1.0 }, if selected { color } else { c_border() }))
-        .inner_margin(egui::Margin::same(10.0))
-        .show(ui, |ui| {
-            ui.set_width(w - 22.0);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(title).color(c_dim()).size(12.0));
-                    ui.label(RichText::new(value).color(color).size(22.0).strong());
-                    ui.label(RichText::new(sub).color(c_dim()).size(11.0));
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let sw = (ui.available_width() - 4.0).clamp(40.0, 220.0);
-                    sparkline(ui, data, color, Vec2::new(sw, 48.0), max);
-                });
-            });
-        });
-    r.response.interact(Sense::click())
-}
-
 pub fn kv(ui: &mut Ui, id: &str, rows: &[(&str, String)]) {
     egui::Grid::new(id).num_columns(2).spacing([16.0, 4.0]).striped(true).show(ui, |ui| {
         for (k, v) in rows {
             ui.label(RichText::new(*k).color(c_dim()));
-            ui.add(egui::Label::new(v.as_str()).wrap());
+            ui.add(egui::Label::new(RichText::new(v.as_str()).color(c_text())).wrap());
             ui.end_row();
         }
     });

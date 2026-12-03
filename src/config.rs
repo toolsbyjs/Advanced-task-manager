@@ -303,21 +303,35 @@ pub struct UiPrefs {
     pub net_bits: bool,
     pub detail_height: f32,
     pub animations: bool,
+    /// "Modern" (system faces: Inter/Segoe UI, JetBrains Mono/Cascadia Mono) or "Classic".
+    pub typeface: String,
+    /// Translucent "glass" panels with soft shadows.
+    pub glass: bool,
+    /// Design revision the settings were last migrated to (0 in files written before it existed).
+    #[serde(default)]
+    pub design_rev: u32,
+    /// Order of the dashboard sections (drag and drop on the dashboard).
+    pub overview_order: Vec<String>,
+    /// Process details in a right-side inspector (true) or below the table (false).
+    pub inspector_side: bool,
+    pub inspector_width: f32,
+    /// Show timeline events as markers on performance charts.
+    pub chart_markers: bool,
 }
 
 impl Default for UiPrefs {
     fn default() -> Self {
         Self {
-            theme: "Midnight".into(),
-            accent: [56, 189, 248],
+            theme: "Aurora".into(),
+            accent: [34, 211, 238],
             zoom: 1.0,
             font_size: 13.5,
             density: "Comfortable".into(),
             chart_fill: true,
             chart_grid: true,
-            chart_smooth: false,
+            chart_smooth: true,
             line_width: 1.6,
-            rounding: 10.0,
+            rounding: 8.0,
             heat_colors: true,
             row_colors: true,
             status_bar: true,
@@ -331,6 +345,13 @@ impl Default for UiPrefs {
             net_bits: true,
             detail_height: 340.0,
             animations: true,
+            typeface: "Modern".into(),
+            glass: true,
+            design_rev: 2,
+            overview_order: vec![],
+            inspector_side: true,
+            inspector_width: 460.0,
+            chart_markers: true,
         }
     }
 }

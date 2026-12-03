@@ -158,6 +158,63 @@ pub struct ProcUi {
     pub hist_filter: String,
     pub focus_search: bool,
     pub frozen: Option<Vec<(u32, usize, bool)>>,
+    pub quick: Quick,
+}
+
+/// Quick filter chips above the process grid.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Quick {
+    #[default]
+    All,
+    Apps,
+    Services,
+    Elevated,
+    Suspended,
+    Busy,
+}
+
+impl Quick {
+    pub const ALL: [Quick; 6] = [Quick::All, Quick::Apps, Quick::Services, Quick::Elevated, Quick::Suspended, Quick::Busy];
+    pub fn label(self) -> &'static str {
+        match self {
+            Quick::All => "All",
+            Quick::Apps => "User session",
+            Quick::Services => "Services (session 0)",
+            Quick::Elevated => "Elevated",
+            Quick::Suspended => "Suspended",
+            Quick::Busy => "Active now",
+        }
+    }
+    fn tip(self) -> &'static str {
+        match self {
+            Quick::All => "Every process",
+            Quick::Apps => "Processes in your sign-in session",
+            Quick::Services => "Windows services and system processes (session 0)",
+            Quick::Elevated => "Running with administrator rights (known in the Admin view or for your own processes)",
+            Quick::Suspended => "Paused processes (often background Store apps)",
+            Quick::Busy => "Using at least 1% CPU or doing disk I/O right now",
+        }
+    }
+    fn color(self) -> Color32 {
+        match self {
+            Quick::All => CYAN,
+            Quick::Apps => BLUE,
+            Quick::Services => TEAL,
+            Quick::Elevated => ORANGE,
+            Quick::Suspended => YELLOW,
+            Quick::Busy => GREEN,
+        }
+    }
+    pub fn keep(self, p: &ProcInfo) -> bool {
+        match self {
+            Quick::All => true,
+            Quick::Apps => p.session != 0 && p.pid > 4,
+            Quick::Services => p.session == 0 || p.pid <= 4,
+            Quick::Elevated => p.st.elevated == Some(true),
+            Quick::Suspended => p.suspended,
+            Quick::Busy => p.cpu >= 1.0 || p.io_read_rate + p.io_write_rate > 0.0,
+        }
+    }
 }
 
 impl Default for ProcUi {
@@ -176,6 +233,7 @@ impl Default for ProcUi {
             hist_filter: String::new(),
             focus_search: false,
             frozen: None,
+            quick: Quick::All,
         }
     }
 }
@@ -354,7 +412,7 @@ fn build_rows(app: &App, s: &State) -> Vec<(u32, usize, bool)> {
         if u.only_mine && !p.st.user.to_lowercase().ends_with(&format!("\\{me}")) {
             return false;
         }
-        true
+        u.quick.keep(p)
     };
     let tree = s.config.tree_view && f.is_empty();
     if !tree {
@@ -432,7 +490,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
     let shared = app.shared.clone();
     // Header
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Processes").size(22.0).strong());
+        ui.label(RichText::new("Process Explorer").font(f_title(22.0)).color(c_text()));
         ui.add_space(10.0);
         let sr = search_field(ui, &mut app.procs.search, "🔍 Search name, PID, path, user…   Ctrl+F", 300.0);
         if app.procs.focus_search {
@@ -451,7 +509,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         drop(s);
         ui.toggle_value(&mut app.procs.show_columns, "☰ Columns").on_hover_text("Choose which details to show and in what order");
         let mut preset = None;
-        ui.menu_button("Column sets ⏷", |ui| {
+        ui.menu_button("Column groups ⏷", |ui| {
             for (name, cols) in PRESETS {
                 if ui.button(*name).clicked() {
                     preset = Some(*cols);
@@ -468,23 +526,64 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         if ui.toggle_value(&mut hold, "📌 Hold order").on_hover_text("Stop rows jumping around while you look; values keep updating").changed() {
             app.procs.frozen = if hold { Some(vec![]) } else { None };
         }
-        ui.checkbox(&mut app.procs.only_mine, "Only mine");
-        ui.checkbox(&mut app.procs.hide_system, "Hide Windows services");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let side = app.prefs.inspector_side;
+            if ui.selectable_label(side, "Inspector ➡").on_hover_text("Show process details on the right").clicked() {
+                app.prefs.inspector_side = true;
+            }
+            if ui.selectable_label(!side, "Inspector ⬇").on_hover_text("Show process details below the list").clicked() {
+                app.prefs.inspector_side = false;
+            }
+        });
     });
+    // Quick filters
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        for q in Quick::ALL {
+            let on = app.procs.quick == q;
+            if chip(ui, q.label(), q.color(), on) {
+                app.procs.quick = q;
+            }
+        }
+        ui.add_space(8.0);
+        if chip(ui, "Only mine", PURPLE, app.procs.only_mine) {
+            app.procs.only_mine = !app.procs.only_mine;
+        }
+        if chip(ui, "Hide Windows services", PURPLE, app.procs.hide_system) {
+            app.procs.hide_system = !app.procs.hide_system;
+        }
+    });
+    let _ = Quick::All.tip();
+    ui.add_space(2.0);
     if app.procs.show_columns {
         column_picker(app, ui);
     }
     let selected = app.procs.selected;
     let show_detail = selected.map(|p| shared.lock().unwrap().procs.contains_key(&p)).unwrap_or(false);
     if show_detail {
-        egui::TopBottomPanel::bottom("proc_detail")
-            .resizable(true)
-            .default_height(app.prefs.detail_height)
-            .min_height(160.0)
-            .frame(egui::Frame::none().fill(c_panel()).inner_margin(egui::Margin::same(10.0)).rounding(8.0))
-            .show_inside(ui, |ui| {
-                details(app, ui, selected.unwrap());
-            });
+        let frame = egui::Frame::none().fill(c_card()).stroke(egui::Stroke::new(1.0, c_border())).inner_margin(egui::Margin::same(12.0)).rounding(look().rounding);
+        if app.prefs.inspector_side {
+            // The id carries the preferred width so changing it in Settings applies at once;
+            // dragging the edge resizes it for the session.
+            egui::SidePanel::right(egui::Id::new(("proc_inspector", app.prefs.inspector_width as i32)))
+                .resizable(true)
+                .default_width(app.prefs.inspector_width)
+                .min_width(380.0)
+                .max_width(ui.available_width() * 0.7)
+                .frame(frame)
+                .show_inside(ui, |ui| {
+                    details(app, ui, selected.unwrap());
+                });
+        } else {
+            egui::TopBottomPanel::bottom("proc_detail")
+                .resizable(true)
+                .default_height(app.prefs.detail_height)
+                .min_height(160.0)
+                .frame(frame)
+                .show_inside(ui, |ui| {
+                    details(app, ui, selected.unwrap());
+                });
+        }
     }
     let r = ui.available_rect_before_wrap();
     ui.allocate_ui_at_rect(r, |ui| {
@@ -640,9 +739,9 @@ fn table(app: &mut App, ui: &mut Ui) {
         for cd in &cols {
             h.col(|ui| {
                 let arrow = if sort_col == cd.id { if asc { " 🔼" } else { " 🔽" } } else { "" };
-                let mut t = RichText::new(format!("{}{arrow}", cd.label)).strong().size(12.5);
+                let mut t = RichText::new(format!("{}{arrow}", cd.label)).size(12.0).color(c_dim());
                 if sort_col == cd.id {
-                    t = t.color(CYAN);
+                    t = RichText::new(format!("{}{arrow}", cd.label)).size(12.0).strong().color(ink(accent()));
                 }
                 if ui.add(egui::Label::new(t).sense(Sense::click())).on_hover_text(cd.tip).clicked() {
                     clicked_col = Some(cd.id);
@@ -934,43 +1033,105 @@ pub fn details(app: &mut App, ui: &mut Ui, pid: u32) {
         app.procs.detail.dyn_at = Some(Instant::now());
         app.procs.detail.dynamic.start(&ctx, move || Ok(sys::query_dynamic(pid)));
     }
+    let mini = {
+        let s = shared.lock().unwrap();
+        s.procs.get(&pid).map(|p| {
+            (
+                p.hist_cpu.to_vec(60),
+                p.hist_mem.to_vec(60),
+                p.hist_io.to_vec(60),
+                p.cpu,
+                p.private_bytes,
+                p.io_read_rate + p.io_write_rate,
+                p.threads,
+                p.handles,
+                p.st.path.clone(),
+                p.st.elevated,
+                p.session,
+            )
+        })
+    };
+    let side = app.prefs.inspector_side;
+    let mut act = None;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(&name).size(17.0).strong().color(CYAN));
-        ui.label(RichText::new(format!("PID {pid}")).color(c_dim()));
+        ui.label(RichText::new(&name).font(f_title(17.0)).color(c_text()));
+        ui.label(RichText::new(format!("PID {pid}")).font(f_mono(12.0)).color(c_dim()));
         if suspended {
             pill(ui, "Suspended", YELLOW);
         }
-        ui.add_space(10.0);
-        for t in [Tab::General, Tab::Performance, Tab::Threads, Tab::Modules, Tab::Memory, Tab::Handles, Tab::Network, Tab::Security, Tab::History] {
-            if t.admin() && !admin {
-                continue;
+        if let Some(m) = &mini {
+            if m.9 == Some(true) {
+                pill(ui, "Elevated", ORANGE);
             }
-            ui.selectable_value(&mut app.procs.tab, t, t.label());
-        }
-        if !admin {
-            ui.label(RichText::new("🛡 +5 tabs in Admin view").color(PURPLE).size(11.5)).on_hover_text("Threads, modules, memory map, handles and security token");
+            if m.10 == 0 {
+                pill(ui, "Service session", TEAL);
+            }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("✖").on_hover_text("Close details").clicked() {
+            if ui.button("✖").on_hover_text("Close the inspector (Esc)").clicked() {
                 app.procs.selected = None;
             }
-            let mut act = None;
             ui.menu_button("Actions ⏷", |ui| {
                 if let Some(a) = action_menu(ui, admin, suspended) {
                     act = Some(a);
                     ui.close_menu();
                 }
             });
-            if ui.button(RichText::new("End task").color(RED)).clicked() {
+            if ui.button(RichText::new("End task").color(ink(RED))).clicked() {
                 act = Some(MenuAction::End);
-            }
-            if let Some(a) = act {
-                do_action(app, &ctx, pid, a);
             }
         });
     });
+    if let Some(m) = &mini {
+        if !m.8.is_empty() {
+            ui.add(egui::Label::new(RichText::new(&m.8).size(11.0).color(c_dim())).truncate()).on_hover_text(&m.8);
+        }
+        ui.add_space(4.0);
+        // live mini telemetry for this process
+        ui.columns(3, |cols| {
+            let items: [(&str, String, &Vec<f32>, egui::Color32, Option<f32>); 3] = [
+                ("CPU", format!("{:.1}%", m.3), &m.0, CYAN, Some(100.0)),
+                ("Private memory", fmt_bytes(m.4 as f64), &m.1, PURPLE, None),
+                ("Disk I/O", util::fmt_rate(m.5 as f64), &m.2, GREEN, None),
+            ];
+            for (i, (l, v, d, c, mx)) in items.into_iter().enumerate() {
+                let ui = &mut cols[i];
+                egui::Frame::none().fill(c_bg()).rounding(6.0).inner_margin(egui::Margin::symmetric(8.0, 5.0)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(l).size(10.5).color(c_dim()));
+                    ui.label(RichText::new(v).font(f_mono(14.0)).color(c_text()));
+                    sparkline(ui, d, c, egui::vec2(ui.available_width(), 26.0), mx);
+                });
+            }
+        });
+        ui.label(RichText::new(format!("{} threads · {} handles", m.6, fmt_num(m.7 as u64))).size(11.0).color(c_dim()));
+    }
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for t in [Tab::General, Tab::Performance, Tab::Threads, Tab::Modules, Tab::Memory, Tab::Handles, Tab::Network, Tab::Security, Tab::History] {
+            if t.admin() && !admin {
+                continue;
+            }
+            let on = app.procs.tab == t;
+            let b = egui::Button::new(RichText::new(t.label()).size(12.0).color(if on { c_text() } else { c_dim() }))
+                .fill(if on { c_card_hi() } else { egui::Color32::TRANSPARENT })
+                .stroke(if on { egui::Stroke::new(1.0, accent().gamma_multiply(0.6)) } else { egui::Stroke::NONE });
+            if ui.add(b).clicked() {
+                app.procs.tab = t;
+            }
+        }
+        if !admin {
+            ui.label(RichText::new("🛡 +5 tabs in Admin view").color(ink(PURPLE)).size(11.5)).on_hover_text("Threads, modules, memory map, handles and security token");
+        }
+    });
+    let _ = side;
+    if let Some(a) = act {
+        do_action(app, &ctx, pid, a);
+    }
     ui.separator();
-    egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]).show(ui, |ui| match app.procs.tab {
+    // Wide tables (threads, modules, handles) scroll sideways instead of widening the inspector.
+    egui::ScrollArea::both().id_salt("detail_scroll").auto_shrink([false, false]).show(ui, |ui| match app.procs.tab {
         Tab::General => tab_general(app, ui, pid),
         Tab::Performance => tab_perf(app, ui, pid),
         Tab::Threads => tab_threads(app, ui, pid, &ctx),
@@ -1014,8 +1175,13 @@ fn tab_general(app: &mut App, ui: &mut Ui, pid: u32) {
     }
     drop(s);
     let dynamic = app.procs.detail.dynamic.take_ok();
-    ui.columns(2, |cols| {
+    let nc = if ui.available_width() < 640.0 { 1 } else { 2 };
+    ui.columns(nc, |cols| {
         kv(&mut cols[0], "gen_kv", &rows);
+        let right = &mut cols[nc - 1];
+        if nc == 1 {
+            right.add_space(8.0);
+        }
         if let Some(d) = &dynamic {
             let mut r2: Vec<(&str, String)> = vec![
                 ("Priority class", d.priority_class.clone()),
@@ -1039,13 +1205,13 @@ fn tab_general(app: &mut App, ui: &mut Ui, pid: u32) {
                     },
                 ));
             }
-            kv(&mut cols[1], "gen_kv2", &r2);
+            kv(right, "gen_kv2", &r2);
             if admin {
                 if let Some(mask) = app.procs.detail.affinity_edit.as_mut() {
                     let n = d.system_affinity.count_ones().max(1);
-                    cols[1].add_space(6.0);
-                    cols[1].label(RichText::new("CPU affinity — tick the processors it may use").strong());
-                    cols[1].horizontal_wrapped(|ui| {
+                    right.add_space(6.0);
+                    right.label(RichText::new("CPU affinity — tick the processors it may use").strong());
+                    right.horizontal_wrapped(|ui| {
                         for i in 0..n.min(64) {
                             let mut on = *mask & (1u64 << i) != 0;
                             if ui.checkbox(&mut on, format!("{i}")).changed() {
@@ -1059,7 +1225,7 @@ fn tab_general(app: &mut App, ui: &mut Ui, pid: u32) {
                     });
                     let m = *mask & d.system_affinity;
                     let mut close = false;
-                    cols[1].horizontal(|ui| {
+                    right.horizontal(|ui| {
                         if ui.button("Apply").clicked() && m != 0 {
                             let r = sys::set_affinity(pid, m).map(|_| "Affinity changed".to_string());
                             app.result(r);
@@ -1076,7 +1242,7 @@ fn tab_general(app: &mut App, ui: &mut Ui, pid: u32) {
                 }
             }
         } else {
-            cols[1].spinner();
+            right.spinner();
         }
     });
 }

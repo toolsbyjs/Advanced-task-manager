@@ -17,6 +17,30 @@ mod util;
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // Developer check of the uninstall runner with any command (nothing is registered or removed):
+    // --uninstall-runner-test "<command line>" <out.txt>
+    if args.len() >= 4 && args[1] == "--uninstall-runner-test" {
+        // optional 4th argument: borrow an installed program's entry and folder for the "is it gone?"
+        // check (its real uninstaller is NOT run — only the given command)
+        let mut p = cleanup::Program { name: "Runner test".into(), key_path: "HKCU\\Software\\__none__\\runner-test".into(), ..Default::default() };
+        if let Some(name) = args.get(4) {
+            if let Some(real) = cleanup::programs().into_iter().find(|x| x.name.to_lowercase().contains(&name.to_lowercase())) {
+                p = real;
+            }
+        }
+        p.uninstall = args[2].clone();
+        p.quiet.clear();
+        p.msi = false;
+        let watch = cleanup::UninstallWatch::default();
+        let t0 = std::time::Instant::now();
+        let r = cleanup::uninstall_and_wait(&p, false, false, &watch);
+        let text = match r {
+            Ok(o) => format!("waited {:.1}s\nexit {:?}\nstill_installed {}\nwaited_for {:?}\n{}\n", t0.elapsed().as_secs_f32(), o.exit_code, o.still_installed, o.waited_for, o.message),
+            Err(e) => format!("error after {:.1}s: {e}\n", t0.elapsed().as_secs_f32()),
+        };
+        let _ = std::fs::write(&args[3], text);
+        return Ok(());
+    }
     // Dry run of the leftover scanner (lists matches, deletes nothing): --leftovers-test <name> <out.txt>
     if args.len() >= 4 && args[1] == "--leftovers-test" {
         let progs = cleanup::programs();

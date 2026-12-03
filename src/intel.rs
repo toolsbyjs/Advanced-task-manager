@@ -390,6 +390,54 @@ pub fn health(s: &State) -> Health {
     Health { score, parts }
 }
 
+/// The health score recomputed at each of the last `n` samples from recorded history:
+/// CPU load (1-minute average), memory in use, disk activity (1-minute average) and
+/// temperature come from the history rings; free space, alerts and uptime use today's values
+/// because they have no history. Oldest first.
+pub fn health_trend(s: &State, n: usize) -> Vec<f32> {
+    let cpu: Vec<f32> = s.hist.cpu.data.iter().copied().collect();
+    let mem: Vec<f32> = s.hist.mem.data.iter().copied().collect();
+    let disk: Vec<f32> = s.hist.disk.data.iter().copied().collect();
+    let temp: Vec<f32> = s.hist.temp.data.iter().copied().collect();
+    let len = cpu.len().min(mem.len()).min(disk.len());
+    if len == 0 {
+        return vec![];
+    }
+    let now = health(s);
+    let fixed = |name: &str| now.parts.iter().find(|p| p.0 == name).map(|p| p.1 as f64).unwrap_or(100.0);
+    let (sp, al, up) = (fixed("Free space"), fixed("Alerts"), fixed("Uptime"));
+    // prefix sums for 60-sample trailing averages
+    let prefix = |v: &[f32]| {
+        let mut p = Vec::with_capacity(v.len() + 1);
+        p.push(0.0f64);
+        for x in v {
+            p.push(p.last().unwrap() + *x as f64);
+        }
+        p
+    };
+    let (pc, pd) = (prefix(&cpu[cpu.len() - len..]), prefix(&disk[disk.len() - len..]));
+    let mem = &mem[mem.len() - len..];
+    let temp_off = temp.len() as isize - len as isize;
+    let start = len.saturating_sub(n);
+    (start..len)
+        .map(|i| {
+            let lo = (i + 1).saturating_sub(60);
+            let k = (i + 1 - lo) as f64;
+            let cpu = (pc[i + 1] - pc[lo]) / k;
+            let disk = (pd[i + 1] - pd[lo]) / k;
+            let c = (100.0 - (cpu - 50.0).max(0.0) * 2.0).clamp(0.0, 100.0);
+            let m = (100.0 - (mem[i] as f64 - 60.0).max(0.0) * 2.5).clamp(0.0, 100.0);
+            let d = (100.0 - (disk - 40.0).max(0.0) * 1.6).clamp(0.0, 100.0);
+            let t = {
+                let ti = i as isize + temp_off;
+                let tv = if ti >= 0 { temp.get(ti as usize).copied().unwrap_or(0.0) as f64 } else { 0.0 };
+                if tv <= 0.0 { 100.0 } else { (100.0 - (tv - 70.0).max(0.0) * 4.0).clamp(0.0, 100.0) }
+            };
+            (c * 0.25 + m * 0.2 + d * 0.15 + sp * 0.15 + t * 0.1 + al * 0.1 + up * 0.05) as f32
+        })
+        .collect()
+}
+
 pub fn recommendations(s: &State, startup_count: Option<usize>, power_plan: Option<&str>) -> Vec<Finding> {
     let mut out = bottlenecks(s);
     let up_days = s.sys.uptime / 86400;
