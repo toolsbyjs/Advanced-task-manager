@@ -105,6 +105,9 @@ fn main() -> eframe::Result<()> {
         .with_title("Advanced TaskManager")
         .with_inner_size([1480.0, 920.0])
         .with_min_inner_size([1000.0, 640.0]);
+    if let Some(icon) = ui::app_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     if screenshot.is_some() {
         viewport = viewport.with_active(false);
         #[cfg(windows)]

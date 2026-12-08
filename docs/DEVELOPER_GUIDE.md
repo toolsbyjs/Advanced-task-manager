@@ -48,7 +48,7 @@ Run the exe from an elevated terminal, or click **🛡 Admin** and accept UAC. T
 
 ```
 src/
-  main.rs        arguments, window options, screenshot mode, start-up page
+  main.rs        arguments, window options (icon), screenshot mode, start-up page
   config.rs      saved settings (serde): columns, rules, profiles, schedules, scripts, dashboards, UiPrefs
   collector.rs   the sampler thread, shared State, history rings, timeline, rule/profile/schedule engine, CSV recorder
   nt.rs          ntdll: processes+threads, per-CPU times, handles, object types, object names, suspend/resume
@@ -167,6 +167,13 @@ Add a `Widget` variant (+ `ALL`, `label`) in `config.rs` and an arm in `dashboar
 
 ### Add a setting
 Add a field to `UiPrefs` (it has `#[serde(default)]`, so old settings files still load), set its default, use it via `look()` or `app.prefs`, and add a control in `ui/settings.rs`.
+
+### Change the application icon
+The icon is drawn by `examples/make_icon.rs` (signed-distance shapes rendered at 1024 px and filtered down; a simplified drawing for 16–32 px). Edit it and run
+```powershell
+cargo run --release --example make_icon
+```
+It rewrites `assets/icon.ico` (16, 20, 24, 32, 40, 48, 64, 128, 256 px), `assets/icon-256.png` and `assets/icon-512.png`, and leaves previews of every size in `target/icon-preview/`. `build.rs` converts the `.ico` into a resource (`app_icon.res`) that the MSVC linker embeds in the executable; `ui::app_icon()` gives the same picture to the window and top bar. Copy `assets/icon-256.png` to `docs/images/icon.png` for the README and website.
 
 ### Add a junk-file category
 Add a `JunkCat` to `cleanup::junk_categories()` (key, name, plain-language explanation, `admin`, `default_on`, folders, optional file-name pattern). Scanning, sizes, cleaning and the page pick it up automatically. Only add locations that are safe to empty while Windows runs.

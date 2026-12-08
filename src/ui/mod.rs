@@ -244,6 +244,22 @@ pub struct App {
     pub palette: PaletteState,
     pub show_help: bool,
     pub settings_tab: settings::SetTab,
+    /// The app icon as a texture for the top bar.
+    pub logo: Option<egui::TextureHandle>,
+}
+
+/// The application icon (assets/icon-256.png, built into the program).
+const ICON_PNG: &[u8] = include_bytes!("../../assets/icon-256.png");
+
+fn icon_rgba() -> Option<(Vec<u8>, u32, u32)> {
+    let img = image::load_from_memory(ICON_PNG).ok()?.into_rgba8();
+    let (w, h) = img.dimensions();
+    Some((img.into_raw(), w, h))
+}
+
+/// The window and taskbar icon.
+pub fn app_icon() -> Option<egui::IconData> {
+    icon_rgba().map(|(rgba, width, height)| egui::IconData { rgba, width, height })
 }
 
 #[derive(Default)]
@@ -305,6 +321,10 @@ impl App {
             palette: PaletteState::default(),
             show_help: false,
             settings_tab: settings::SetTab::default(),
+            logo: icon_rgba().map(|(rgba, w, h)| {
+                let img = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
+                cc.egui_ctx.load_texture("app_logo", img, egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR })
+            }),
         }
     }
 

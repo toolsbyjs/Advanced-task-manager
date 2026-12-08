@@ -198,7 +198,11 @@ impl App {
                     if ui.add(egui::Button::new(RichText::new("☰").size(16.0)).frame(false)).on_hover_text("Collapse or expand the sidebar (Ctrl+B)").clicked() {
                         self.prefs.nav_compact = !self.prefs.nav_compact;
                     }
-                    ui.label(RichText::new("💠").size(20.0).color(accent()));
+                    if let Some(logo) = &self.logo {
+                        ui.add(egui::Image::new((logo.id(), egui::vec2(28.0, 28.0))));
+                    } else {
+                        ui.label(RichText::new("💠").size(20.0).color(accent()));
+                    }
                     ui.vertical(|ui| {
                         ui.label(RichText::new("Advanced TaskManager").size(15.5).strong());
                         let info = super::page_info(self.page);

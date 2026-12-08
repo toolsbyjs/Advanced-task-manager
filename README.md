@@ -1,4 +1,4 @@
-# Advanced TaskManager
+# <img src="docs/images/icon.png" alt="" width="48" height="48" align="top"> Advanced TaskManager
 
 **A modern, low-overhead task manager for Windows that shows every detail the built-in Task Manager hides.**
 Written in Rust with [egui](https://github.com/emilk/egui). One small program, no installer, no background service, no telemetry.
