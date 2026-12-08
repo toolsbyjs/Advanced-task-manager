@@ -88,6 +88,12 @@ Build your own dashboards from 15 widgets (graphs, CPU cores, top lists, alerts,
 - *Security* (Admin) — user, SID, integrity level, elevation, token type, privileges and groups.
 - *History* — peaks, averages and events for this process.
 
+### Network connections
+Like TCPView: every TCP and UDP endpoint, the process that owns it, local and remote address and state. New connections flash green for a few seconds and closed ones red. Filter by protocol, state or text (process, address, port, PID), hide local-only traffic, or **⏸ Pause** to read. Right-click a row to **close** an IPv4 TCP connection (Admin view), inspect or end the process, or copy the row.
+
+### Windows
+Every open window with its process, state, size and class. Windows that have stopped responding are named in a red banner. Double-click a row to bring it to the front; right-click to minimize, maximize, restore, close, inspect or end its process. **🎯 Pick a window**, then switch to any window within 3 seconds, and it is selected in the list.
+
 ### Performance Observatory
 ![Performance](images/performance.png)
 Pick CPU, memory, each disk, each network adapter or the GPU on the left. Choose a 1 min, 5 min, 15 min or 1 hour window; every chart on the page uses the same window.
@@ -96,7 +102,7 @@ Pick CPU, memory, each disk, each network adapter or the GPU on the left. Choose
 - **🔼 Events** shows alerts, spikes and automation runs from the timeline as markers; hover a marker to read it.
 - **📉 Compare** draws the previous period of the same length as a dashed line, and the cards show the change of the average.
 - **CPU** — total and kernel time, window average/peak, a **heatmap** of every logical processor over the window (optional per-core graphs), interrupt and DPC time, speed vs base, context switches, system calls, run queue.
-- **Memory** — in use and commit over time, **composition** (in use, modified, standby, free), **pressure** (commit charge, physical use, hard paging), pools and the top memory users.
+- **Memory** — in use and commit over time, **composition** (in use, modified, standby, free), **pressure** (commit charge, physical use, hard paging), pools and the top memory users. **Memory tools**: *Trim working sets* asks every process to hand back memory it isn't using (temporary — programs take it back as needed); *Flush modified list* and *Clear standby cache* (Admin view) are mainly for testing. Each reports how much memory became available.
 - **Disk** — active time, throughput, **operations per second (IOPS)**, **latency** and **queue length** charts, top processes, drives.
 - **Network** — receive/send, link speed, totals, errors, discards, processes with most connections.
 - **GPU** — each engine (3D, copy, video…), dedicated and shared memory, top GPU processes.
@@ -190,6 +196,8 @@ One-click access to 23 built-in tools: System Configuration, Disk Cleanup, Defra
 | **Recording** | Record every counter to a CSV file for 1 min to 1 hour or until stopped; reopen recordings in Historical graphs or Excel. |
 | **Historical graphs** | Up to one hour of CPU, memory, commit, disk, network, GPU, temperature and process count, or a saved recording. |
 | **Hardware sensors** | Thermal zones, per-core clocks, fans, battery charge/discharge and wear, NVIDIA GPU temperature/power/clocks when NVIDIA's tools are installed. |
+| **File & DLL finder** | *Who is using this file?* — paste a path or drop a file or folder on the window to see which programs and services keep it open (the usual cause of "the file is open in another program"), then inspect or end them. *Which processes loaded a DLL?* searches every process's modules by name or path. |
+| **Crashes & reliability** | Blue screens, unexpected restarts and shutdowns, app crashes (with the faulting module and code) and hangs for the last 7, 30 or 90 days; the apps that crash most; Windows' daily stability index (1–10); crash dump files. Click a count to filter the list. |
 | **Disk health** | Each drive's health status; in Admin view also wear, temperature, power-on hours, read/write errors and latency; SMART failure prediction; TRIM status. |
 
 ## 9. Insights pages

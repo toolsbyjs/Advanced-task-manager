@@ -33,6 +33,7 @@ The debug profile uses `opt-level = 1` for our code and `opt-level = 2` for depe
 | `--screenshot <file>` | Draw ≥120 frames after ≥6 samples, save the window as PNG, exit. Opens without focus and behind other windows. |
 | `--leftovers-test <name> <file>` | Write what a leftover scan finds for a program (all three levels, ticked or not) to a text file; deletes nothing |
 | `--uninstall-runner-test "<command>" <file> [program]` | Run any command through `cleanup::uninstall_and_wait` (child/helper tracking, exit codes) and write the outcome; with a program name its entry and folder are used for the "still installed?" check, but its real uninstaller is not run |
+| `--locks-test <file or folder> <out.txt>` | Write which processes use a path (Restart Manager), for checking the File & DLL finder |
 | `--wait <secs>` | With `--screenshot`, wait longer (for slow PowerShell pages) |
 
 Example — check the memory map tab of Explorer:
@@ -58,6 +59,8 @@ src/
   etw.rs         real-time ETW session + TDH field decoder
   queries.rs     PowerShell/CIM/powercfg queries (services, startup, tasks, drivers, devices, power,
                  adapters, Windows config, events, sensors, disk health, snapshots)
+  tools.rs       power-user utilities: close TCP connections, window list and actions, who-is-using-a-file
+                 (Restart Manager), DLL search, memory-list commands, crash events, stability index, dump files
   cleanup.rs     uninstaller & clean-up: installed programs (registry), uninstall runner, leftover
                  scan (+ shared-item check), reg backups, Store apps, browser extensions, junk,
                  privacy traces, secure delete, restore points, history, Windows tools
@@ -79,6 +82,7 @@ src/
     cleanup.rs   clean-up pages (uninstaller wizard, apps, extensions, junk, privacy, shred, backups, tools)
     diskspace.rs disk space analyzer page (tree, largest files, types, duplicates, treemap)
     deep.rs      inspector, kernel objects, ETW, Event Viewer, timeline, recording, graphs, sensors, disk health
+    utilities.rs network connections, windows, file & DLL finder, crashes & reliability pages
     insights.rs  health, bottlenecks, behaviour, leaks, startup analysis, correlations
     automation.rs rules, alerts, profiles, schedules, scripts
     settings.rs  settings tabs

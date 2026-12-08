@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added — power-user utilities
+- **Network connections** (like TCPView): every TCP/UDP endpoint with its process, local and remote address and state; new connections flash green and closed ones red; filters for protocol, state, text and local-only traffic; pause; right-click to close an IPv4 TCP connection (Admin view), inspect or end the process, or copy.
+- **Windows**: every top-level window with its process, state (normal, minimized, maximized, hidden, **not responding**), size and class; a banner names windows that stopped responding; bring to front, minimize, maximize, restore, close, inspect or end the owner; **🎯 Pick a window** selects whatever window you switch to within 3 seconds.
+- **File & DLL finder**: *Who is using this file?* lists the programs and services holding a file or folder open (Windows Restart Manager; drop a file onto the window or paste a path), with inspect / end / services actions; *Which processes loaded a DLL?* searches the modules of every process.
+- **Crashes & reliability** (like BlueScreenView and Reliability Monitor): blue screens, unexpected restarts and shutdowns, app crashes (with faulting module and exception code) and hangs for 7/30/90 days, the apps that crash most, Windows' daily stability index and the crash dump files.
+- **Memory tools** on the Performance memory view (like RAMMap): trim working sets, flush the modified list and clear the standby cache (the last two in the Admin view), each reporting how much memory became available.
+- Developer check `--locks-test <file or folder> <out.txt>` lists the processes using a path.
+
 ### Added — application icon
 - New application icon in the "Graphite + Aurora" style: a glossy graphite tile with a recessed monitor showing a glowing cyan → teal → violet telemetry line over core bars, and a green status light. Small sizes (16–32 px) use a simplified drawing so it stays readable in the taskbar.
 - The icon is built into the `.exe` (Explorer, taskbar, Alt+Tab, shortcuts), used as the window icon and shown in the top bar; the website and README use it too.

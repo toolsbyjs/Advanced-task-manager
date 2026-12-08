@@ -12,6 +12,7 @@ mod nt;
 mod pdh;
 mod queries;
 mod sys;
+mod tools;
 mod ui;
 mod util;
 
@@ -50,6 +51,22 @@ fn main() -> eframe::Result<()> {
             for l in cleanup::scan_leftovers(&p, lvl) {
                 out.push_str(&format!("{lvl:?}\t{}\t{:?}\t{}\t{}\n", if l.selected { "x" } else { " " }, l.kind, l.path, l.reason));
             }
+        }
+        let _ = std::fs::write(&args[3], out);
+        return Ok(());
+    }
+    if args.len() >= 4 && args[1] == "--locks-test" {
+        // Developer check: which processes use a file or folder (Restart Manager), and
+        // which processes loaded a module matching the same text; nothing is changed.
+        let files = tools::files_for(&args[2], 5000);
+        let mut out = format!("{} file(s) checked under {}\n", files.len(), args[2]);
+        match tools::who_locks(&files) {
+            Ok(l) => {
+                for x in l {
+                    out.push_str(&format!("LOCK\t{}\t{}\t{}\t{}\n", x.pid, x.app, x.kind, x.service));
+                }
+            }
+            Err(e) => out.push_str(&format!("ERROR\t{e}\n")),
         }
         let _ = std::fs::write(&args[3], out);
         return Ok(());
@@ -125,6 +142,10 @@ fn page_from_name(n: &str) -> Option<ui::Page> {
         "dashboard" => Dashboard,
         "processes" => Processes,
         "performance" => Performance,
+        "connections" | "tcpview" | "network" => Connections,
+        "windows" | "windowlist" => WindowList,
+        "filelocks" | "locks" | "finder" => FileLocks,
+        "crashes" | "reliability" => Crashes,
         "services" => Services,
         "startup" => Startup,
         "health" => Health,

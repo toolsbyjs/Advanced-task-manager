@@ -823,6 +823,9 @@ pub struct Conn {
     pub remote: String,
     pub state: &'static str,
     pub pid: u32,
+    /// IPv4 TCP only: (local addr, local port, remote addr, remote port) as Windows stores them,
+    /// for closing the connection.
+    pub raw: Option<(u32, u32, u32, u32)>,
 }
 
 fn tcp_state(s: u32) -> &'static str {
@@ -887,6 +890,7 @@ pub fn connections() -> Vec<Conn> {
                     remote: if r.dwState == 2 { String::new() } else { format!("{}:{}", Ipv4Addr::from(u32::from_be(r.dwRemoteAddr)), port(r.dwRemotePort)) },
                     state: tcp_state(r.dwState),
                     pid: r.dwOwningPid,
+                    raw: if r.dwState == 2 { None } else { Some((r.dwLocalAddr, r.dwLocalPort, r.dwRemoteAddr, r.dwRemotePort)) },
                 });
             }
         }
@@ -902,6 +906,7 @@ pub fn connections() -> Vec<Conn> {
                     remote: if r.dwState == 2 { String::new() } else { format!("[{}]:{}", Ipv6Addr::from(r.ucRemoteAddr), port(r.dwRemotePort)) },
                     state: tcp_state(r.dwState),
                     pid: r.dwOwningPid,
+                    raw: None,
                 });
             }
         }
@@ -917,6 +922,7 @@ pub fn connections() -> Vec<Conn> {
                     remote: String::new(),
                     state: "",
                     pid: r.dwOwningPid,
+                    raw: None,
                 });
             }
         }
@@ -932,6 +938,7 @@ pub fn connections() -> Vec<Conn> {
                     remote: String::new(),
                     state: "",
                     pid: r.dwOwningPid,
+                    raw: None,
                 });
             }
         }

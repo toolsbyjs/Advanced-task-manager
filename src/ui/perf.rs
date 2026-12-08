@@ -49,6 +49,8 @@ struct Out {
     zoom: Option<TimeView>,
     reset: bool,
     open_pid: Option<u32>,
+    /// Memory tool picked on the memory page: 1 trim working sets, 2 flush modified, 3 clear standby.
+    mem_tool: Option<u8>,
 }
 
 impl Out {
@@ -155,6 +157,27 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         app.procs.selected = Some(pid);
         app.page = Page::Processes;
     }
+    if let Some(t) = out.mem_tool {
+        run_mem_tool(app, t);
+    }
+}
+
+/// Run a memory tool and report how much memory became available (measured before and after).
+fn run_mem_tool(app: &mut App, t: u8) {
+    let before = crate::sys::mem_status().avail;
+    let r = match t {
+        1 => {
+            let pids: Vec<u32> = app.shared.lock().unwrap().procs.keys().copied().collect();
+            let (ok, skipped) = crate::tools::trim_working_sets(&pids);
+            Ok(format!("Trimmed {ok} processes ({skipped} skipped — {})", if app.admin() { "protected" } else { "other users' processes need the Admin view" }))
+        }
+        2 => crate::tools::memory_command(crate::tools::MemCommand::FlushModified).map(|_| "Modified pages written to disk".to_string()),
+        _ => crate::tools::memory_command(crate::tools::MemCommand::PurgeStandby).map(|_| "Standby cache cleared".to_string()),
+    };
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let after = crate::sys::mem_status().avail;
+    let diff = after as i64 - before as i64;
+    app.result(r.map(|m| format!("{m}. Available memory {} {}", if diff >= 0 { "+" } else { "−" }, fmt_bytes(diff.unsigned_abs() as f64))));
 }
 
 /// Resource cards on the left: pick what the main area shows.
@@ -388,6 +411,19 @@ fn memory_page(ui: &mut Ui, cx: &Ctx, out: &mut Out) {
                     ui.label(RichText::new(txt).font(f_mono(11.0)));
                 });
             }
+            ui.add_space(6.0);
+            section_label(ui, "Memory tools");
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Trim working sets").on_hover_text("Asks every process to hand back memory it isn't using right now. Programs take it back as they need it, so the effect is temporary.").clicked() {
+                    out.mem_tool = Some(1);
+                }
+                if ui.button("Flush modified list").on_hover_text("Writes changed pages waiting in memory to disk (Admin view).").clicked() {
+                    out.mem_tool = Some(2);
+                }
+                if ui.button("Clear standby cache").on_hover_text("Drops cached file data. It frees memory at once but files are read from disk again — only useful for testing or a stuck cache (Admin view).").clicked() {
+                    out.mem_tool = Some(3);
+                }
+            });
         });
     });
     ui.add_space(8.0);

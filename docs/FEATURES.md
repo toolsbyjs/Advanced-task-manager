@@ -19,6 +19,8 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Process explorer | `processes` | Flat or tree grid; search; quick filters (user session, services, elevated, suspended, active now); 44 columns (17 in Standard view); 7 column groups; column ordering; hold order; heat colours; actions (end, end tree, priority, efficiency mode, suspend/resume, affinity, dump, location, properties, copy); a resizable inspector on the right (or below) with live CPU/memory/disk mini-charts and tabs General, Performance, Network, History, and in Admin view Threads, Modules, Memory map, Handles, Security. | ◐ |
 | Performance Observatory | `performance` | Large charts sharing one 1 min – 1 h window with synced crosshairs, timeline event markers, drag-to-zoom and comparison with the previous period. CPU (per-core heatmap and graphs, kernel/DPC/interrupt time, clocks, context switches, system calls, run queue), memory composition, pressure and pools, each physical disk (active time, throughput, IOPS, latency, queue), each network adapter, GPU engines and memory. | — |
 | Process history | `history` | Every start and exit seen, with lifetime, peak CPU and peak memory. | — |
+| Network connections | `connections` | Every TCP/UDP endpoint with process, addresses and state; new/closed highlighting; filters; pause; close a TCP connection (Admin), inspect, end, copy. | ◐ (close) |
+| Windows | `windows` | Every top-level window: process, state incl. *not responding*, size, class; bring to front, minimize, maximize, restore, close, end owner; pick a window by switching to it. | — |
 | System information | `sysinfo` | Computer, Windows, firmware/board, processor, memory modules, graphics, disks, monitors, sound. | — |
 
 ## Manage
@@ -61,6 +63,8 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Recording | `recording` | Record all counters to CSV for a set time or until stopped. | — |
 | Historical graphs | `graphs` | Up to 1 hour of history, or a saved recording. | — |
 | Hardware sensors | `sensors` | Thermal zones, clocks, fans, battery, NVIDIA GPU (when its tools are installed). | ◐ |
+| File & DLL finder | `filelocks` | Which programs or services use a file or folder (drop it on the window); which processes loaded a DLL. | ◐ (all processes) |
+| Crashes & reliability | `crashes` | Blue screens, unexpected restarts/shutdowns, app crashes and hangs (7–90 days), most-crashing apps, stability index, crash dump files. | ◐ (dump files) |
 | Disk health | `diskhealth` | Drive health, wear, temperature, hours, errors, SMART prediction, TRIM. | ◐ |
 
 ## Insights

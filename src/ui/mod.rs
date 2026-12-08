@@ -13,6 +13,7 @@ pub mod settings;
 pub mod charts;
 pub mod shell;
 pub mod theme;
+pub mod utilities;
 pub mod widgets;
 
 use crate::collector::{self, Shared};
@@ -35,6 +36,8 @@ pub enum Page {
     Performance,
     History,
     SystemInfo,
+    Connections,
+    WindowList,
     DiskSpace,
     Services,
     Startup,
@@ -62,6 +65,8 @@ pub enum Page {
     Graphs,
     Sensors,
     DiskHealth,
+    FileLocks,
+    Crashes,
     Bottlenecks,
     Behaviour,
     Leaks,
@@ -97,6 +102,8 @@ pub const NAV: &[(&str, &[PageInfo])] = &[
             pi(Page::Performance, "📈", "Performance", false),
             pi(Page::History, "⟲", "Process history", false),
             pi(Page::SystemInfo, "🖥", "System information", false),
+            pi(Page::Connections, "📡", "Network connections", false),
+            pi(Page::WindowList, "🖵", "Windows", false),
         ],
     ),
     (
@@ -139,6 +146,8 @@ pub const NAV: &[(&str, &[PageInfo])] = &[
             pi(Page::Graphs, "📊", "Historical graphs", false),
             pi(Page::Sensors, "♨", "Hardware sensors", false),
             pi(Page::DiskHealth, "💽", "Disk health", false),
+            pi(Page::FileLocks, "🔐", "File & DLL finder", false),
+            pi(Page::Crashes, "💥", "Crashes & reliability", false),
         ],
     ),
     (
@@ -231,6 +240,7 @@ pub struct App {
     pub shot: Option<ScreenshotState>,
     pub procs: processes::ProcUi,
     pub perf: perf::PerfUi,
+    pub util: utilities::UtilUi,
     pub dash: dashboard::DashUi,
     pub manage: manage::ManageUi,
     pub deep: deep::DeepUi,
@@ -308,6 +318,7 @@ impl App {
             shot: screenshot.map(|path| ScreenshotState { path, frames: 0, requested: false, started: Instant::now(), wait_secs: opts.wait_secs }),
             procs: processes::ProcUi { selected: opts.pid, tab: processes::tab_from_name(opts.tab.as_deref().unwrap_or("")), ..Default::default() },
             perf: perf::PerfUi::default(),
+            util: utilities::UtilUi::default(),
             dash: dashboard::DashUi::default(),
             manage: manage::ManageUi::default(),
             deep: deep::DeepUi::default(),
@@ -483,6 +494,10 @@ impl App {
             Page::Performance => perf::page(self, ui),
             Page::History => processes::history_page(self, ui),
             Page::SystemInfo => manage::system_info(self, ui, &ctx),
+            Page::Connections => utilities::connections(self, ui),
+            Page::WindowList => utilities::windows(self, ui),
+            Page::FileLocks => utilities::file_locks(self, ui),
+            Page::Crashes => utilities::crashes(self, ui),
             Page::DiskSpace => diskspace::page(self, ui),
             Page::Services => manage::services(self, ui, &ctx),
             Page::Startup => manage::startup(self, ui, &ctx),
