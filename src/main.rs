@@ -10,6 +10,7 @@ mod etw;
 mod intel;
 mod nt;
 mod pdh;
+mod projects;
 mod queries;
 mod sys;
 mod tools;
@@ -51,6 +52,23 @@ fn main() -> eframe::Result<()> {
             for l in cleanup::scan_leftovers(&p, lvl) {
                 out.push_str(&format!("{lvl:?}\t{}\t{:?}\t{}\t{}\n", if l.selected { "x" } else { " " }, l.kind, l.path, l.reason));
             }
+        }
+        let _ = std::fs::write(&args[3], out);
+        return Ok(());
+    }
+    if args.len() >= 4 && args[1] == "--projects-test" {
+        // Developer check: list what the Project cleaner finds under a folder; deletes nothing.
+        let st = projects::Scan::default();
+        let mut out = String::new();
+        match projects::scan(&[std::path::PathBuf::from(&args[2])], &st) {
+            Ok(list) => {
+                out.push_str(&format!("{} projects, {} folders searched\n", list.len(), st.dirs.load(std::sync::atomic::Ordering::Relaxed)));
+                for p in list {
+                    let arts = p.artifacts.iter().map(|a| format!("{}={}", a.name, a.bytes)).collect::<Vec<_>>().join(",");
+                    out.push_str(&format!("{}\t{}\t{}\t{}\t{}\n", p.bytes, p.kinds.join("+"), p.modified, arts, p.path.display()));
+                }
+            }
+            Err(e) => out.push_str(&format!("ERROR\t{e}\n")),
         }
         let _ = std::fs::write(&args[3], out);
         return Ok(());
@@ -146,6 +164,7 @@ fn page_from_name(n: &str) -> Option<ui::Page> {
         "windows" | "windowlist" => WindowList,
         "filelocks" | "locks" | "finder" => FileLocks,
         "crashes" | "reliability" => Crashes,
+        "projects" | "projectcleaner" | "kondo" => ProjectCleaner,
         "services" => Services,
         "startup" => Startup,
         "health" => Health,

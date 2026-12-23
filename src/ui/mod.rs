@@ -9,6 +9,7 @@ pub mod insights;
 pub mod manage;
 pub mod perf;
 pub mod processes;
+pub mod projects;
 pub mod settings;
 pub mod charts;
 pub mod shell;
@@ -49,6 +50,7 @@ pub enum Page {
     WinConfig,
     Snapshots,
     Uninstaller,
+    ProjectCleaner,
     StoreApps,
     Extensions,
     Junk,
@@ -125,6 +127,7 @@ pub const NAV: &[(&str, &[PageInfo])] = &[
         "CLEAN UP",
         &[
             pi(Page::Uninstaller, "📦", "Uninstaller", false),
+            pi(Page::ProjectCleaner, "🗑", "Project cleaner", false),
             pi(Page::StoreApps, "📱", "Windows apps", false),
             pi(Page::Extensions, "📎", "Browser extensions", false),
             pi(Page::Junk, "♻", "Junk files cleaner", false),
@@ -207,6 +210,8 @@ pub enum Confirm {
     ServiceStop(String),
     Recycle(String, u32),
     Cleanup(String, String, cleanup::Pending),
+    /// Clean the selected project folders (text, permanently?).
+    Projects(String, bool),
 }
 
 /// Extra start-up options (used for checks and shortcuts).
@@ -241,6 +246,7 @@ pub struct App {
     pub procs: processes::ProcUi,
     pub perf: perf::PerfUi,
     pub util: utilities::UtilUi,
+    pub proj: projects::ProjUi,
     pub dash: dashboard::DashUi,
     pub manage: manage::ManageUi,
     pub deep: deep::DeepUi,
@@ -319,6 +325,7 @@ impl App {
             procs: processes::ProcUi { selected: opts.pid, tab: processes::tab_from_name(opts.tab.as_deref().unwrap_or("")), ..Default::default() },
             perf: perf::PerfUi::default(),
             util: utilities::UtilUi::default(),
+            proj: projects::ProjUi::default(),
             dash: dashboard::DashUi::default(),
             manage: manage::ManageUi::default(),
             deep: deep::DeepUi::default(),
@@ -509,6 +516,7 @@ impl App {
             Page::WinConfig => manage::windows_config(self, ui, &ctx),
             Page::Snapshots => manage::snapshots(self, ui, &ctx),
             Page::Uninstaller => cleanup::uninstaller(self, ui, &ctx),
+            Page::ProjectCleaner => projects::page(self, ui),
             Page::StoreApps => cleanup::store_apps(self, ui, &ctx),
             Page::Extensions => cleanup::extensions(self, ui, &ctx),
             Page::Junk => cleanup::junk(self, ui, &ctx),
@@ -580,6 +588,7 @@ impl App {
                 Confirm::ServiceStop(n) => ("Stop service?", format!("Stop the service '{n}'? Programs that need it may stop working.")),
                 Confirm::Recycle(p, _) => ("Move to Recycle Bin?", format!("Move this to the Recycle Bin?\n{p}\nYou can restore it from the Recycle Bin. Don't remove files Windows or your programs need.")),
                 Confirm::Cleanup(t, x, _) => (t.as_str(), x.clone()),
+                Confirm::Projects(x, p) => (if *p { "Delete project folders permanently?" } else { "Clean project folders?" }, x.clone()),
             };
             let mut keep = true;
             let mut go = false;
@@ -613,6 +622,7 @@ impl App {
                     Confirm::ServiceStop(n) => manage::run_service_action(self, ctx, n, "stop"),
                     Confirm::Recycle(p, i) => diskspace::recycle_node(self, i, p),
                     Confirm::Cleanup(_, _, p) => cleanup::run_pending(self, ctx, p),
+                    Confirm::Projects(_, permanent) => projects::run_clean(self, ctx, permanent),
                 }
             } else if keep {
                 self.confirm = Some(c);
