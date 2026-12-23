@@ -1,7 +1,8 @@
 name: Build
 
 # Every push (and pull request) builds, tests and packages the app; the package is
-# attached to the run as an artifact. Version tags are released by release.yml.
+# attached to the run as an artifact. Every push to main also replaces the
+# "latest-build" pre-release with the new files. Version tags are released by release.yml.
 on:
   push:
     branches: ["**"]
@@ -13,11 +14,14 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # main queues instead, so a publish is never cut off halfway
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write # publish the latest-build pre-release
     defaults:
       run:
         shell: pwsh
@@ -60,3 +64,43 @@ jobs:
           name: ${{ steps.pkg.outputs.name }}
           path: pkg/${{ steps.pkg.outputs.name }}
           retention-days: 30
+
+      # Rolling pre-release with fixed file names, so these links always give the newest build:
+      # releases/download/latest-build/atm.exe, atm-windows-x64.zip, SHA256SUMS.txt.
+      # It is a pre-release, so releases/latest still points at the newest stable version.
+      - name: Publish latest-build pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $name = "${{ steps.pkg.outputs.name }}"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/atm.exe dist/
+          Compress-Archive -Path "pkg/$name" -DestinationPath dist/atm-windows-x64.zip
+          Push-Location dist
+          Get-ChildItem -File | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content SHA256SUMS.txt
+          Pop-Location
+          $subject = git log -1 --format=%s
+          @(
+            "Built automatically from [``$("${{ github.sha }}".Substring(0, 7))``](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) on ``main``: $subject",
+            "",
+            "This is the newest build, not a stable release. For the stable version see [the latest release](https://github.com/${{ github.repository }}/releases/latest).",
+            "",
+            "- **atm.exe**: the program on its own; just run it.",
+            "- **atm-windows-x64.zip**: the program with its command-line companion (``atm.com`` / ``atmc.exe``), licence, README, third-party notices and changelog.",
+            "- **SHA256SUMS.txt**: checksums to verify the downloads.",
+            "",
+            "Requires Windows 10 (1809+) or Windows 11, 64-bit."
+          ) | Set-Content notes.md
+          # Replace the previous build (release and tag), then publish this one.
+          gh release delete latest-build --cleanup-tag --yes 2>$null
+          $global:LASTEXITCODE = 0
+          $files = (Get-ChildItem dist -File).FullName
+          gh release create latest-build @files `
+            --prerelease `
+            --target "${{ github.sha }}" `
+            --title "Latest build ($("${{ github.sha }}".Substring(0, 7)))" `
+            --notes-file notes.md
