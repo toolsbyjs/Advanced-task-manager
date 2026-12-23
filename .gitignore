@@ -36,3 +36,9 @@ glyphs_missing.txt
 
 # Keep GitHub config even if a global ignore excludes dot-folders
 !.github/
+
+# Source of the console companion (a global ignore of bin/ must not hide it)
+!src/bin/
+
+# Release package made by a local release build
+dist/

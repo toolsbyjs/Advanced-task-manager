@@ -2,23 +2,15 @@
 //! Advanced TaskManager — an advanced, low-overhead Windows task manager with a
 //! Standard view and an Admin view.
 
-mod cleanup;
-mod collector;
-mod config;
-mod disk;
-mod etw;
-mod intel;
-mod nt;
-mod pdh;
-mod projects;
-mod queries;
-mod sys;
-mod tools;
-mod ui;
-mod util;
+use atm_core::{cleanup, cli, projects, tools, ui};
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // Command-line use: `atm <command> ...` runs the command and exits (see `atm help`).
+    if args.len() >= 2 && cli::is_command(&args[1]) {
+        cli::attach_parent_console();
+        std::process::exit(cli::run(&args[1..]));
+    }
     // Developer check of the uninstall runner with any command (nothing is registered or removed):
     // --uninstall-runner-test "<command line>" <out.txt>
     if args.len() >= 4 && args[1] == "--uninstall-runner-test" {

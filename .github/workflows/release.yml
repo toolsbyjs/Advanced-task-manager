@@ -28,10 +28,13 @@ jobs:
       - name: Package
         run: |
           $ver = "${{ github.ref_name }}"
-          $name = "advanced_taskmanager-$ver-windows-x64"
+          $name = "atm-$ver-windows-x64"
           New-Item -ItemType Directory -Force dist, "pkg/$name" | Out-Null
-          Copy-Item target/release/advanced_taskmanager.exe dist/
-          Copy-Item target/release/advanced_taskmanager.exe, LICENSE, README.md, THIRD_PARTY_NOTICES.md, CHANGELOG.md "pkg/$name/"
+          # atm.com is the console companion: typing `atm <command>` in a terminal runs it,
+          # double-clicking atm.exe opens the app.
+          Copy-Item target/release/atmc.exe "pkg/$name/atm.com"
+          Copy-Item target/release/atm.exe dist/
+          Copy-Item target/release/atm.exe, target/release/atmc.exe, LICENSE, README.md, THIRD_PARTY_NOTICES.md, CHANGELOG.md "pkg/$name/"
           Compress-Archive -Path "pkg/$name" -DestinationPath "dist/$name.zip"
           Push-Location dist
           Get-ChildItem -File | ForEach-Object {
@@ -53,8 +56,8 @@ jobs:
             "",
             "## Download",
             "",
-            "- **advanced_taskmanager.exe**: the program on its own. There's nothing to install; just run it.",
-            "- **advanced_taskmanager-${{ github.ref_name }}-windows-x64.zip**: the program with its licence, README, third-party notices and changelog.",
+            "- **atm.exe**: the program on its own. There's nothing to install; just run it.",
+            "- **atm-${{ github.ref_name }}-windows-x64.zip**: the program with its command-line companion (``atm.com`` / ``atmc.exe``, so ``atm <command>`` works in any terminal), licence, README, third-party notices and changelog.",
             "- **SHA256SUMS.txt**: checksums to verify the downloads.",
             "",
             "Requires Windows 10 (1809+) or Windows 11, 64-bit."

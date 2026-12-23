@@ -329,6 +329,14 @@ impl State {
 
 pub type Shared = Arc<Mutex<State>>;
 
+/// Passive sampling (command-line use): measure only — no rules, profiles, schedules or
+/// settings writes.
+pub static PASSIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn passive() -> bool {
+    PASSIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 struct Prev {
     proc_times: HashMap<(u32, i64), (i64, i64, u64, u64, u64, u64, u32)>,
     thread_times: HashMap<u32, (i64, u32)>,
@@ -970,14 +978,16 @@ fn run(shared: Shared, ctx: egui::Context) {
             }
         }
 
-        // Automation
-        run_rules(&mut s, &new_procs, &exited_now, &mut rule_since, &mut rule_last);
-        apply_proc_profiles(&mut s, &mut profiled);
-        if last_schedule_check.elapsed() > Duration::from_secs(20) {
-            last_schedule_check = Instant::now();
-            run_schedules(&mut s);
+        // Automation (not while sampling for the command line)
+        if !passive() {
+            run_rules(&mut s, &new_procs, &exited_now, &mut rule_since, &mut rule_last);
+            apply_proc_profiles(&mut s, &mut profiled);
+            if last_schedule_check.elapsed() > Duration::from_secs(20) {
+                last_schedule_check = Instant::now();
+                run_schedules(&mut s);
+            }
         }
-        if s.config_dirty {
+        if s.config_dirty && !passive() {
             s.config_dirty = false;
             s.config.save();
         }

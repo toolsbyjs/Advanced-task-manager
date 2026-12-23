@@ -9,9 +9,20 @@ authors = ["Advanced TaskManager contributors"]
 keywords = ["windows", "task-manager", "monitoring", "egui"]
 categories = ["gui", "os::windows-apis"]
 
+[lib]
+name = "atm_core"
+path = "src/lib.rs"
+
+# The app: double-click to open it, or `atm <command>` from scripts.
 [[bin]]
-name = "advanced_taskmanager"
+name = "atm"
 path = "src/main.rs"
+
+# Console companion for interactive terminals (waits, prints, exit codes). Release zips also
+# ship it as atm.com, so typing `atm <command>` in a terminal runs it.
+[[bin]]
+name = "atmc"
+path = "src/bin/atmc.rs"
 
 [dependencies]
 eframe = { version = "0.29", default-features = false, features = ["default_fonts", "glow"] }
@@ -48,6 +59,7 @@ features = [
   "Win32_System_Registry",
   "Win32_System_Services",
   "Win32_System_Time",
+  "Win32_System_Console",
 ]
 
 [profile.release]
