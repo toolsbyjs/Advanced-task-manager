@@ -282,6 +282,23 @@ html:not(.js) .lp{margin-bottom:14px}
   box-shadow:0 4px 0 #090b0e,0 8px 16px -4px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .07s,box-shadow .07s,border-color .15s,color .15s}
 .key:active,.key.down{transform:translateY(3px);border-color:var(--or);color:#fff;box-shadow:0 1px 0 #090b0e,0 0 22px -2px rgba(255,138,61,.65),inset 0 1px 0 rgba(255,255,255,.1)}
 
+/* command line */
+.cli{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.lt.cli-tabs{margin-bottom:14px}
+.cli .term pre{min-height:330px;font-size:13px}
+.cmds{padding:26px}
+.cmds h3{margin:0 0 4px;font:650 22px var(--disp)}
+.cmds>p{margin:0 0 18px;color:var(--dim);font-size:15px}
+.cg{margin:0 0 12px}
+.cg b{display:flex;align-items:center;gap:8px;margin-bottom:7px;font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+.cg b::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.cg code{display:inline-block;margin:0 5px 6px 0;padding:3px 9px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:13px;color:#d6dde6;transition:border-color .2s,color .2s}
+.cg code:hover{border-color:var(--c);color:#fff}
+.exit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0 16px}
+.exit div{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:13px;color:var(--dim);line-height:1.3}
+.exit b{display:block;font:700 22px var(--mono);color:var(--c);text-shadow:0 0 14px color-mix(in srgb,var(--c) 60%,transparent)}
+.cmds .note{margin:0;color:var(--mute);font-size:14px}
+
 /* faq */
 .faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:clamp(24px,5vw,72px);align-items:start}
 .faq-h{position:sticky;top:110px}
@@ -350,7 +367,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   .kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:900px){
-  .holo-grid,.layers,.tour,.gs,.faq{grid-template-columns:minmax(0,1fr)}
+  .holo-grid,.layers,.tour,.gs,.faq,.cli{grid-template-columns:minmax(0,1fr)}
   .holo-grid .hs-col{order:2}
   .screen-col{display:none}
   .step{min-height:0;opacity:1;padding-block:26px;border-top:1px solid var(--line)}
@@ -394,6 +411,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 }
 @media (max-width:420px){
   .dgrid{grid-template-columns:minmax(0,1fr)}
+  .exit{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kgrid{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){
@@ -412,6 +430,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <a href="#views">Two views</a>
       <a href="#features">Features</a>
       <a href="#tour">Tour</a>
+      <a href="#cli">Command line</a>
       <a href="#how">How it works</a>
       <a href="#privacy">Privacy</a>
       <a href="#get">Get started</a>
@@ -430,7 +449,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <div class="in">
         <a class="ver" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><b>v0.2.0</b>Free and open source · MIT</a>
         <h1><span class="sheen">See every detail</span><br>of your Windows PC</h1>
-        <p class="lead">A fast, private task manager written in Rust. It shows what the built-in Task Manager hides (threads, memory maps, handles, drivers, live system events) and explains it in plain language, with a health score, bottleneck detection and automation.</p>
+        <p class="lead">A fast, private task manager written in Rust. It shows what the built-in Task Manager hides (threads, memory maps, handles, drivers, live system events) and explains it in plain language, with a health score, bottleneck detection and automation. Every tool also works from the command line.</p>
         <div class="cta">
           <a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download for Windows</a>
           <a class="btn ghost" href="#tour">Take the tour</a>
@@ -439,6 +458,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
           <span class="chip">Windows 10 &amp; 11</span>
           <span class="chip">Rust + egui</span>
           <span class="chip">No installer, no service</span>
+          <span class="chip">GUI + command line</span>
           <span class="chip">Zero telemetry</span>
         </div>
       </div>
@@ -452,8 +472,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <!-- STATS -->
   <div class="wrap">
     <div class="stats rv">
-      <div class="stat"><b data-count="44">44</b><span>process columns to choose from</span></div>
-      <div class="stat"><b data-count="46">46</b><span>pages across six areas</span></div>
+      <div class="stat"><b data-count="50">50</b><span>pages across six areas</span></div>
+      <div class="stat"><b data-count="33">33</b><span>commands for the terminal and scripts</span></div>
       <div class="stat"><b><span data-count="12">12</span><small>ms</small></b><span>monitor cost per second, one core (about)</span></div>
       <div class="stat"><b data-count="0">0</b><span>bytes sent off your PC</span></div>
     </div>
@@ -554,13 +574,13 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
           <article class="lp glass" data-l="0" style="--c:var(--cy)"><span class="tag">Layer 1 · Monitor</span><h3>Advanced task manager core</h3>
             <ul><li>Modern dashboard with health and bottlenecks</li><li>Process explorer: flat or tree, search, sort, 44 columns, column sets</li><li>CPU per core with kernel, DPC and interrupt time and clocks</li><li>Memory composition: in use, modified, standby, free, compressed, pools</li><li>Physical disks: active time, queue, response time</li><li>Network adapters, GPU engines and per-process GPU</li><li>End, end tree, suspend, priority, efficiency mode, affinity, dumps</li><li>Process history and system information</li></ul></article>
           <article class="lp glass" data-l="1" style="--c:var(--gr)"><span class="tag">Layer 2 · Manage</span><h3>System management</h3>
-            <ul><li><b>Uninstaller</b> with leftover scan, backups and history</li><li>Windows apps, browser extensions, junk and privacy cleaners, secure delete</li><li><b>Disk space analyzer</b>: folder tree, largest files, file types, duplicates, treemap</li><li>Services: start, stop, restart, start type, dependencies</li><li>Startup apps from every location, enable or disable</li><li>Scheduled tasks with last and next run</li><li>Drivers with signatures and loaded kernel modules</li><li>Device inventory with problem codes</li><li>Power plans, settings and battery report</li><li>Network adapters, addresses, DNS, gateways</li><li>Windows security and configuration</li><li>Configuration snapshots and change tracking</li></ul></article>
+            <ul><li><b>Uninstaller</b> with leftover scan, backups and history</li><li><b>Project cleaner</b>: reclaim <code>target</code>, <code>node_modules</code>, <code>bin</code>/<code>obj</code> and other build folders from 20 project types</li><li>Windows apps, browser extensions, junk and privacy cleaners, secure delete</li><li><b>Disk space analyzer</b>: folder tree, largest files, file types, duplicates, treemap</li><li>Services: start, stop, restart, start type, dependencies</li><li>Startup apps from every location, enable or disable</li><li>Scheduled tasks with last and next run</li><li>Drivers with signatures and loaded kernel modules</li><li>Device inventory with problem codes</li><li>Power plans, settings and battery report</li><li>Network adapters, addresses, DNS, gateways</li><li>Windows security and configuration</li><li>Configuration snapshots and change tracking</li></ul></article>
           <article class="lp glass" data-l="2" style="--c:var(--vi)"><span class="tag">Layer 3 · Deep</span><h3>Deep observability</h3>
             <ul><li>Threads with state, wait reason, start address</li><li>Memory maps with protection and mapped files</li><li>Handles with names: files, keys, events, sections…</li><li>Live ETW tracing decoded field by field</li><li>Event Viewer integration</li><li>Diagnostics timeline</li><li>CSV performance recording and historical graphs</li><li>Hardware sensors and SSD health</li></ul></article>
           <article class="lp glass" data-l="3" style="--c:var(--or)"><span class="tag">Layer 4 · Insights</span><h3>Intelligence</h3>
             <ul><li>Bottleneck detection across every resource</li><li>Process behaviour classification</li><li>Memory, handle and thread leak candidates</li><li>Startup impact analysis and boot times</li><li>Spike-to-event correlation</li><li>Health score, HTML report and recommendations</li><li>Change impact analysis between snapshots</li></ul></article>
           <article class="lp glass" data-l="4" style="--c:var(--pk)"><span class="tag">Layer 5 · Automate</span><h3>Advanced automation</h3>
-            <ul><li>Rule engine: metric + threshold + duration → action</li><li>System profiles: Gaming, Quiet, Balanced…</li><li>Process profiles applied at every start</li><li>Alerts with acknowledgement</li><li>Scheduled monitoring</li><li>Script integrations with environment variables</li><li>Custom dashboards from 15 widgets</li></ul></article>
+            <ul><li>Rule engine: metric + threshold + duration → action</li><li>System profiles: Gaming, Quiet, Balanced…</li><li>Process profiles applied at every start</li><li>Alerts with acknowledgement</li><li>Scheduled monitoring</li><li>Script integrations with environment variables</li><li><b>Command line</b>: 33 commands, <code>--json</code> output and exit codes</li><li>Custom dashboards from 15 widgets</li></ul></article>
           <article class="lp glass" data-l="5" style="--c:var(--ye)"><span class="tag">Across every layer</span><h3>Fully configurable</h3>
             <ul><li>"Graphite + Aurora" design: Aurora, Aurora Light, High contrast and five more themes, any accent colour</li><li>Zoom, text size, density, roundness</li><li>Graph fill, grid, smoothing and thickness</li><li>Favorites, foldable groups, icons-only sidebar</li><li>Hide pages you never use</li><li>Command palette (Ctrl+K) and shortcuts</li><li>Status bar and start-up page</li></ul></article>
         </div>
@@ -654,6 +674,58 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     </div>
   </section>
 
+  <!-- COMMAND LINE -->
+  <section id="cli">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Command line</div>
+        <h2>Every tool, from a terminal or a script</h2>
+        <p class="sub">Type <code>atm &lt;command&gt;</code> and the same engine answers without opening the window: monitoring, processes, network, services, event logs and clean-up. Tables for people, <code>--json</code> for scripts, exit codes you can test. Made for administrators, remote sessions and scheduled checks.</p>
+      </div>
+      <div class="cli">
+        <div class="rv">
+          <div class="lt cli-tabs" id="cliTabs" role="tablist" aria-label="Command-line examples">
+            <button type="button" role="tab" aria-selected="true" data-x="0" style="--c:var(--cy)"><i></i>Processes</button>
+            <button type="button" role="tab" aria-selected="false" data-x="1" style="--c:var(--gr)"><i></i>Health</button>
+            <button type="button" role="tab" aria-selected="false" data-x="2" style="--c:var(--or)"><i></i>Project cleaner</button>
+            <button type="button" role="tab" aria-selected="false" data-x="3" style="--c:var(--pk)"><i></i>Hung windows</button>
+            <button type="button" role="tab" aria-selected="false" data-x="4" style="--c:var(--vi)"><i></i>Scripts</button>
+          </div>
+          <div class="term">
+            <div class="term-bar"><span class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 7l5 5-5 5M12 17h7"/></svg>PowerShell</span><span class="sp"></span><button class="copy" id="cliCopy" type="button">Copy</button></div>
+<pre id="cliPre"><span class="pr">PS&gt;</span> atm ps --sort mem --top 5
+PID    NAME          CPU%  MEMORY   WORKING SET  DISK       THREADS  HANDLES  USER
+-----  ------------  ----  -------  -----------  ---------  -------  -------  ----
+14820  chrome.exe    3.1   1.12 GB  1.31 GB      84.0 KB/s  41       1893     alex
+9124   Code.exe      0.8   684 MB   702 MB       0 B/s      38       1102     alex
+3316   EXCEL.EXE     0.0   412 MB   389 MB       0 B/s      52       1650     alex
+11044  Teams.exe     1.4   298 MB   221 MB       1.26 MB/s  64       904      alex
+7480   explorer.exe  0.2   141 MB   183 MB       12.0 KB/s  87       3120     alex
+
+5 of 241 processes</pre>
+          </div>
+        </div>
+        <div class="glass cmds rv">
+          <h3>33 commands</h3>
+          <p><code>atm help &lt;command&gt;</code> lists the options of each one.</p>
+          <div class="cg" style="--c:var(--cy)"><b>Monitoring</b><code>stats</code><code>ps</code><code>top</code><code>info</code><code>health</code><code>bottlenecks</code><code>report</code><code>sysinfo</code></div>
+          <div class="cg" style="--c:var(--gr)"><b>Processes</b><code>kill</code><code>suspend</code><code>resume</code><code>priority</code><code>efficiency</code><code>dump</code></div>
+          <div class="cg" style="--c:var(--vi)"><b>Network, windows, files</b><code>net</code><code>net-close</code><code>windows</code><code>window</code><code>locks</code><code>find-dll</code></div>
+          <div class="cg" style="--c:var(--ye)"><b>System</b><code>services</code><code>service</code><code>startup</code><code>events</code><code>crashes</code><code>memory</code></div>
+          <div class="cg" style="--c:var(--or)"><b>Clean-up</b><code>programs</code><code>uninstall</code><code>projects</code><code>junk</code><code>disk</code></div>
+          <div class="cg" style="--c:var(--pk)"><b>About</b><code>version</code><code>help</code></div>
+          <div class="exit">
+            <div style="--c:var(--gr)"><b>0</b>done</div>
+            <div style="--c:var(--or)"><b>1</b>failed</div>
+            <div style="--c:var(--ye)"><b>2</b>wrong usage</div>
+            <div style="--c:var(--cy)"><b>3</b>nothing matched</div>
+          </div>
+          <p class="note">Commands change only what you name, and destructive clean-ups need <code>--yes</code>. While a command measures, your rules, profiles and schedules from the app don't run and no settings are written.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- HOW IT WORKS -->
   <section id="how">
     <div class="wrap">
@@ -716,7 +788,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         </div>
         <div class="glass dl rv">
           <h3>Download</h3>
-          <p>Get <code>atm.exe</code> from the releases page. There's nothing to install: run the program, and remove it by deleting the file. Each release includes a SHA-256 checksum.</p>
+          <p>Get <code>atm.exe</code> from the releases page. There's nothing to install: run the program, and remove it by deleting the file. The zip adds <code>atm.com</code>, so <code>atm &lt;command&gt;</code> works in any terminal. Each release includes a SHA-256 checksum.</p>
           <div><a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download the latest release</a></div>
           <div class="opts-wrap">
             <table class="opts">
@@ -725,6 +797,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
               <tr><td><code>--compact</code></td><td>icons-only sidebar</td></tr>
               <tr><td><code>--scan D:\</code></td><td>open the disk space analyzer and scan</td></tr>
               <tr><td><code>--screenshot shot.png</code></td><td>save a picture of the window and exit</td></tr>
+              <tr><td><code>atm help</code></td><td>list the <a href="#cli">33 terminal commands</a></td></tr>
             </table>
           </div>
         </div>
@@ -762,6 +835,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
         <details><summary>Can I see how much internet each app uses?<i></i></summary><p>Windows doesn't count bytes per app by default. The app shows each process's connections, and the Live system events page in the Admin view shows network activity per process as it happens.</p></details>
         <details><summary>Is the uninstaller safe?<i></i></summary><p>It runs each program's own uninstaller first and waits for it and any helper it starts to finish, then checks the program is really gone before showing leftovers. Registry keys are backed up and can be restored with one click, files go to the Recycle Bin, and anything another installed program also uses is left unticked.</p></details>
         <details><summary>How fast is the disk space analyzer?<i></i></summary><p>In the Admin view a whole NTFS drive is read straight from its file table, usually in seconds. In the Standard view folders are walked with several threads: about 260,000 files took around a second in testing.</p></details>
+        <details><summary>What does the Project cleaner delete?<i></i></summary><p>Only build output and downloaded dependencies of projects it recognises by their files, such as <code>target</code> next to <code>Cargo.toml</code> or <code>node_modules</code> next to <code>package.json</code>. Your source files are never touched. Each folder is checked again right before removal, links and junctions are not followed, and by default everything goes to the Recycle Bin. A rebuild or package restore brings the folders back.</p></details>
+        <details><summary>Can I use it from scripts or a remote session?<i></i></summary><p>Yes. <code>atm &lt;command&gt;</code> runs any of 33 commands without opening the window, prints a table or JSON with <code>--json</code>, and sets an exit code your script can check. It works in PowerShell, <code>cmd</code>, remote PowerShell and Task Scheduler. See the <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/CLI.md">command-line reference</a>.</p></details>
         <details><summary>Where are my settings?<i></i></summary><p>In <code>%APPDATA%\AdvancedTaskManager</code>, together with snapshots, recordings, reports, dumps, uninstall history and registry backups. Delete that folder to remove everything.</p></details>
         <details><summary>Is it free?<i></i></summary><p>Yes. It is open source under the MIT licence.</p></details>
       </div>
@@ -779,7 +854,8 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <div class="dgrid rv">
         <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/README.md"><h3>README</h3><p>Overview, quick start and links.</p></a>
         <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/USER_GUIDE.md"><h3>User guide</h3><p>Every page explained, safety nets and FAQ.</p></a>
-        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/FEATURES.md"><h3>Feature reference</h3><p>All 46 pages on one page.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/FEATURES.md"><h3>Feature reference</h3><p>All 50 pages on one page.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/CLI.md"><h3>Command line</h3><p>Every <code>atm</code> command, options and exit codes.</p></a>
         <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/DEVELOPER_GUIDE.md"><h3>Developer guide</h3><p>Build, debug and extend the app.</p></a>
         <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/ARCHITECTURE.md"><h3>Architecture</h3><p>Sampler, Windows readers and UI.</p></a>
         <a class="doc" href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CONTRIBUTING.md"><h3>Contributing</h3><p>How to propose changes.</p></a>
@@ -1183,6 +1259,96 @@ if(!RM){
   termObs.observe(pre);
 }
 
+/* ---------- command-line examples: pick a tab, watch it type ---------- */
+const cliPre=$('#cliPre'),cliTabs=$$('#cliTabs button');
+const CLI=[
+  [['atm ps --sort mem --top 5',
+`PID    NAME          CPU%  MEMORY   WORKING SET  DISK       THREADS  HANDLES  USER
+-----  ------------  ----  -------  -----------  ---------  -------  -------  ----
+14820  chrome.exe    3.1   1.12 GB  1.31 GB      84.0 KB/s  41       1893     alex
+9124   Code.exe      0.8   684 MB   702 MB       0 B/s      38       1102     alex
+3316   EXCEL.EXE     0.0   412 MB   389 MB       0 B/s      52       1650     alex
+11044  Teams.exe     1.4   298 MB   221 MB       1.26 MB/s  64       904      alex
+7480   explorer.exe  0.2   141 MB   183 MB       12.0 KB/s  87       3120     alex
+
+5 of 241 processes`]],
+  [['atm health',
+`Health score: 86 / 100 (healthy)
+
+FACTOR         SCORE  DETAIL
+-------------  -----  --------------------------------
+CPU load       95     12% average over the last minute
+Memory         78     64% in use
+Disk activity  92     18% busiest disk active
+Free space     70     21% free on the fullest drive
+Temperature    90     54 °C hottest sensor
+Alerts         100    0 unread alerts
+Uptime         80     6.2 days since restart`]],
+  [['atm projects D:\\dev --older 90',
+`SIZE     TYPE     CHANGED     FOLDERS           PROJECT
+-------  -------  ----------  ----------------  -------------------
+3.84 GB  Rust     2026-06-02  target            D:\\dev\\old-renderer
+1.07 GB  Node.js  2026-05-17  node_modules      D:\\dev\\landing-page
+612 MB   Unity    2026-03-29  Library,Temp,Obj  D:\\dev\\jam-game
+96.3 MB  Python   2026-01-08  __pycache__,.tox  D:\\dev\\scraper
+
+4 projects, 5.60 GB reclaimable`],
+   ['atm projects D:\\dev --older 90 --clean --yes','5.60 GB freed']],
+  [['atm windows --hung',
+`HANDLE   STATE           PID   PROCESS    TITLE
+-------  --------------  ----  ---------  ----------------------
+0x3A0F2  Not responding  3316  EXCEL.EXE  q3-budget.xlsx - Excel`],
+   ['$LASTEXITCODE','0']],
+  [['(atm health --json | ConvertFrom-Json).score','86'],
+   ['atm ps --top 3 --json | ConvertFrom-Json | Select-Object name, cpu',
+`
+name       cpu
+----       ---
+chrome.exe 3.1
+Teams.exe  1.4
+Code.exe   0.8`]]
+];
+let cliX=0,cliRun=0;
+function cliShow(x,animate){
+  cliX=x;const run=++cliRun;
+  cliTabs.forEach(b=>b.setAttribute('aria-selected',+b.dataset.x===x));
+  const steps=CLI[x];cliPre.textContent='';
+  const add=(t,cls)=>{const n=cls?document.createElement('span'):document.createTextNode(t);if(cls){n.className=cls;n.textContent=t;}cliPre.appendChild(n);return n;};
+  if(!animate||RM){steps.forEach(([c,o],i)=>{if(i)add('\n\n');add('PS>','pr');add(' '+c+'\n'+o);});return;}
+  const caret=document.createElement('span');caret.className='caret';cliPre.appendChild(caret);
+  let si=0;
+  const step=()=>{
+    if(run!==cliRun||si>=steps.length)return;
+    const [c,o]=steps[si];
+    if(si)cliPre.insertBefore(document.createTextNode('\n\n'),caret);
+    const pr=document.createElement('span');pr.className='pr';pr.textContent='PS>';cliPre.insertBefore(pr,caret);
+    const tn=document.createTextNode(' ');cliPre.insertBefore(tn,caret);
+    let k=0;
+    const ty=()=>{
+      if(run!==cliRun)return;
+      tn.textContent=' '+c.slice(0,++k);
+      if(k<c.length)setTimeout(ty,12+Math.random()*24);
+      else setTimeout(()=>{if(run!==cliRun)return;cliPre.insertBefore(document.createTextNode('\n'+o),caret);si++;setTimeout(step,420);},260);
+    };
+    ty();
+  };
+  setTimeout(step,120);
+}
+cliTabs.forEach(b=>b.addEventListener('click',()=>cliShow(+b.dataset.x,true)));
+$('#cliTabs').addEventListener('keydown',e=>{
+  const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();
+  const x=(cliX+d+CLI.length)%CLI.length;cliShow(x,true);cliTabs[x].focus();
+});
+$('#cliCopy').addEventListener('click',async e=>{
+  const t=CLI[cliX].map(s=>s[0]).join('\n');
+  try{await navigator.clipboard.writeText(t);e.target.textContent='Copied';}catch{e.target.textContent='Select and copy';}
+  setTimeout(()=>e.target.textContent='Copy',1600);
+});
+if(!RM){
+  const cliObs=new IntersectionObserver(es=>{if(!es[0].isIntersecting)return;cliObs.disconnect();cliShow(cliX,true);},{threshold:.4});
+  cliObs.observe(cliPre);
+}
+
 /* ---------- keycaps react to the real keyboard ---------- */
 const keyEls=$$('.key');
 function keyFor(e){const k=e.key;if(/^[1-9]$/.test(k))return'digit';if(k==='='||k==='+')return'+';return k.length===1?k.toLowerCase():k;}
@@ -1197,9 +1363,11 @@ const items=[
   ['Load every core on the chip','Action',()=>{scrollTo({top:0,behavior:RM?'auto':'smooth'});boost=1;}],
   ['System overview','Section','#overview'],['Two views: Standard and Admin','Section','#views'],['Features: five layers','Section','#features'],
   ['Guided tour','Section','#tour'],['How it works','Section','#how'],['Privacy and safety','Section','#privacy'],
+  ['Command line: atm commands','Section','#cli'],['Project cleaner from the terminal','Action',()=>{$('#cli').scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});cliShow(2,true);}],
   ['Get started','Section','#get'],['Keyboard shortcuts','Section','#kgrid'],['Questions','Section','#faq'],['Documentation','Section','#docs'],
   ['GitHub repository','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager'],
   ['User guide','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/USER_GUIDE.md'],
+  ['Command-line reference','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/CLI.md'],
   ['Changelog','Link',()=>location.href='https://github.com/toolsbyjs/Advanced-task-manager/blob/main/CHANGELOG.md']
 ];
 let palSel=0,palView=items;
