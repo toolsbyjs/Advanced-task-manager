@@ -27,7 +27,7 @@ A detailed, illustrated tour is on the project website: **<https://toolsbyjs.git
 
 ## Download
 
-Get `advanced_taskmanager.exe` from the [latest release](https://github.com/toolsbyjs/Advanced-task-manager/releases/latest). There's nothing to install: run the program, and remove it by deleting the file. Each release includes a `SHA256SUMS.txt` checksum file.
+Get `atm.exe` from the [latest release](https://github.com/toolsbyjs/Advanced-task-manager/releases/latest). There's nothing to install: run the program, and remove it by deleting the file. Each release includes a `SHA256SUMS.txt` checksum file.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Get `advanced_taskmanager.exe` from the [latest release](https://github.com/tool
 git clone https://github.com/toolsbyjs/Advanced-task-manager.git
 cd Advanced-task-manager
 cargo build --release
-.\target\release\advanced_taskmanager.exe
+.\target\release\atm.exe
 ```
 
 The first window opens in the **Standard view**. Click **🛡 Admin** in the top bar to restart it as administrator (Windows asks you to confirm).
@@ -52,6 +52,7 @@ The first window opens in the **Standard view**. Click **🛡 Admin** in the top
 | Option | Meaning |
 |---|---|
 | `--page <name>` | Open a page directly: `dashboard`, `processes`, `performance`, `services`, `startup`, `health`, `timeline`, `graphs`, `settings`, … |
+| `<command> …` | Run a command-line command instead of opening the window (see *Command line*) |
 | `--theme <name>` | Use a theme for this run: `aurora`, `aurora-light`, `high-contrast`, `midnight`, `graphite`, `ocean`, `forest`, `light` |
 | `--compact` | Start with the icons-only sidebar |
 | `--scan <drive or folder>` | Open the Disk space analyzer and scan straight away, e.g. `--scan D:\` |
@@ -75,6 +76,21 @@ The first window opens in the **Standard view**. Click **🛡 Admin** in the top
 ## Where your data lives
 
 Settings, snapshots, recordings, reports, dumps, uninstall history and the Uninstaller's registry backups are stored in `%APPDATA%\AdvancedTaskManager`. Nothing is sent anywhere. See [PRIVACY.md](PRIVACY.md).
+
+## Command line (for administrators)
+
+Everything important works from a terminal too. The release zip contains `atm.exe` (the app) and `atm.com` / `atmc.exe` (the console companion), so in that folder, or with it on `PATH`:
+
+```powershell
+atm stats
+atm ps --sort mem --top 10
+atm net --listening
+atm locks "C:\Reports\q3.xlsx"
+atm health --json > health.json
+atm projects D:\dev --older 90 --clean --yes
+```
+
+Thirty-three commands cover processes (end, suspend, priority, efficiency, dumps), performance, network connections, windows, services, startup, events, crashes, health reports, file locks, DLLs, memory lists, programs and uninstall, project and junk clean-up and disk usage. `--json` gives machine-readable output; exit codes are 0 done, 1 failed, 2 wrong usage, 3 nothing matched. Full reference: [docs/CLI.md](docs/CLI.md).
 
 ## Documentation
 

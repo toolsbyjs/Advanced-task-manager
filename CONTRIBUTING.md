@@ -19,7 +19,7 @@ Security problems should **not** go in a public issue; follow [SECURITY.md](SECU
 3. Build and run:
    ```powershell
    cargo build
-   .\target\debug\advanced_taskmanager.exe
+   .\target\debug\atm.exe
    ```
 4. Read the [Developer guide](docs/DEVELOPER_GUIDE.md) and [Architecture](docs/ARCHITECTURE.md).
 
@@ -33,7 +33,7 @@ Security problems should **not** go in a public issue; follow [SECURITY.md](SECU
    cargo fmt --all
    cargo clippy --all-targets
    cargo build --release
-   .\target\release\advanced_taskmanager.exe --screenshot shots\check.png
+   .\target\release\atm.exe --screenshot shots\check.png
    ```
    Open `shots\check.png` and make sure the window drew correctly.
 5. Test the feature in **both** the Standard view and the Admin view when it touches privileged data.

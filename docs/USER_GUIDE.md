@@ -23,9 +23,11 @@ A one-page list of every page and what it needs is in [FEATURES.md](FEATURES.md)
 
 ## 1. First start
 
-Double-click `advanced_taskmanager.exe`. The app opens on the **Dashboard** in the **Standard view**. It starts measuring straight away; graphs fill up over the first minute and the "intelligence" pages become more accurate the longer it runs.
+Double-click `atm.exe`. The app opens on the **Dashboard** in the **Standard view**. It starts measuring straight away; graphs fill up over the first minute and the "intelligence" pages become more accurate the longer it runs.
 
 There is nothing to install and nothing runs after you close the window.
+
+> **Administrators:** almost everything is also available from a terminal — `atm ps`, `atm kill`, `atm net`, `atm health`, `atm locks`, `atm projects` and more, with `--json` for scripts. See the [command line reference](CLI.md).
 
 ## 2. The window
 
@@ -163,6 +165,14 @@ Tip: start the app with `--scan D:\` to open this page and scan straight away.
 - **Delete selected**: every registry key is exported to a backup first (see Backups & restore); files and folders go to the Recycle Bin.
 - **Forced uninstall / leftovers** tab: type a name (and optionally publisher and folder) to clean up after a program that's no longer listed.
 - **Uninstall history** lists what you removed, when, and how much was cleaned.
+
+### Project cleaner
+Software projects keep large folders their tools can recreate at any time — Rust `target`, Node.js `node_modules`, .NET `bin`/`obj`, Python `__pycache__`, Unity `Library`, Flutter `.dart_tool` and more. This page (like the *kondo* tool) finds them:
+1. Choose folders to search (it starts with your `source` folders; add others, drop a folder on the window, or pick a whole drive from **Suggestions**). The first visit scans straight away; **🔍 Scan** searches again.
+2. Each project shows its type, how much can be reclaimed, which folders would go and when the project last changed. Filter by type, by **Not changed for** (e.g. 3 months — projects you aren't working on) and by minimum size.
+3. Tick projects (or right-click one to pick single folders), then **🗑 Clean to Recycle Bin**, or **Delete permanently** to free the space at once.
+
+Only the listed build and dependency folders of a recognised project are removed — never source code or settings — and each one is checked again right before removal. The next build or `npm install` / `cargo build` / `dotnet build` brings them back. Supported: Rust, Node.js, Python, .NET, Unity, Unreal Engine, Godot, Maven, Gradle, SBT, CMake, Haskell, PHP Composer, Dart/Flutter, Elixir, Swift, Zig, Terraform and Jupyter.
 
 ### Windows apps
 Store apps and built-in apps. Hide or show system parts and frameworks; uninstall the ones you don't use (Admin view: for all users).

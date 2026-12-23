@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- The program is now **`atm.exe`** (was `advanced_taskmanager.exe`). The engine is a library (`atm_core`) shared by the app and the new console companion.
+
+### Added — command line for administrators
+- `atm <command>` runs 33 commands without opening the window: `stats`, `ps`, `top`, `info`, `kill` (`--tree`, `--all`), `suspend`, `resume`, `priority`, `efficiency`, `dump`, `net`, `net-close`, `windows`, `window`, `services`, `service`, `startup`, `health`, `bottlenecks`, `report`, `events`, `crashes`, `locks`, `find-dll`, `memory`, `programs`, `uninstall`, `projects`, `junk`, `disk`, `sysinfo`, `version`, `help`.
+- Text tables by default, `--json` for scripts; exit codes 0 done, 1 failed, 2 wrong usage, 3 nothing matched; destructive clean-ups need `--yes`.
+- Console companion `atmc.exe`, shipped in the release zip also as `atm.com`, so typing `atm …` in any terminal waits and prints properly while double-clicking `atm.exe` opens the app; `atm.exe` itself also runs commands in scripts and pipes.
+- Measuring commands sample passively: the app's rules, profiles and schedules don't run and no settings are written.
+- Reference: `docs/CLI.md`.
+
+### Added — Project cleaner (inspired by kondo)
+- New **Project cleaner** page (Clean up): finds software projects below chosen folders and reclaims the space of their build output and downloaded dependencies. Recognises Rust, Node.js, Python, .NET, Unity, Unreal Engine, Godot, Maven, Gradle, SBT, CMake, Haskell Stack/Cabal, PHP Composer, Dart/Flutter, Elixir, Swift, Zig, Terraform and Jupyter by their marker files.
+- Shows each project's type, reclaimable size, the folders that would go (`target`, `node_modules`, `bin`/`obj`, `__pycache__`, `Library`, `.dart_tool`, …) and when the project last changed; filters by type, "not changed for" (1 week – 1 year) and minimum size; live scan progress with Stop.
+- Cleans selected folders to the Recycle Bin or permanently. Only folders listed for a detected project type are touched, each is checked again right before removal, links and junctions are never followed, and Python virtual environments and system folders are not searched.
+- Developer check `--projects-test <folder> <out.txt>` lists what a scan finds (deletes nothing); a unit test covers scanning and cleaning.
+
 ### Added — power-user utilities
 - **Network connections** (like TCPView): every TCP/UDP endpoint with its process, local and remote address and state; new connections flash green and closed ones red; filters for protocol, state, text and local-only traffic; pause; right-click to close an IPv4 TCP connection (Admin view), inspect or end the process, or copy.
 - **Windows**: every top-level window with its process, state (normal, minimized, maximized, hidden, **not responding**), size and class; a banner names windows that stopped responding; bring to front, minimize, maximize, restore, close, inspect or end the owner; **🎯 Pick a window** selects whatever window you switch to within 3 seconds.

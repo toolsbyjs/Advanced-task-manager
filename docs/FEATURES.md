@@ -43,6 +43,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Page | `--page` | What it does | Admin |
 |---|---|---|---|
 | Uninstaller | `uninstaller` | All programs (filters: new this week, updates, system components; sizes; export). Uninstall and quick (silent) uninstall that wait for every uninstaller helper and confirm the program is gone (otherwise: try again, as administrator, or forced removal); forced removal; remove from list only. Leftover wizard (Safe / Moderate / Advanced) over registry, folders, app data, shortcuts and services, with registry backup and Recycle Bin. Forced scan by name. Uninstall history. Optional restore point. | ◐ |
+| Project cleaner | `projects` | Like kondo: find software projects (Rust, Node.js, Python, .NET, Unity, Unreal, Godot, Maven, Gradle, CMake, Flutter, …) and clean their build output and dependency folders; filters by type, age and size; Recycle Bin or permanent. | — |
 | Windows apps | `storeapps` | Store and built-in apps; uninstall (all users in Admin view). | ◐ |
 | Browser extensions | `extensions` | Extensions in Chrome, Edge, Brave, Vivaldi, Opera and Firefox per profile; show files; remove. | — |
 | Junk files cleaner | `junk` | Temp files, thumbnail cache, error reports, crash dumps, shader and browser caches, Recycle Bin; Windows temp, update downloads, delivery cache and setup logs in Admin view. | ◐ |
@@ -91,6 +92,8 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Settings | `settings` | Appearance (themes incl. Aurora, Aurora Light and High contrast; accent; typeface; glass panels; zoom; text size; density; graphs and event markers), layout & navigation, process table (inspector position and width), monitoring, shortcuts, your data. | — |
 
 ## Command line
+
+Besides the start options below, `atm <command>` runs any of 33 commands without opening the window (processes, performance, network, windows, services, events, crashes, health, locks, DLLs, memory, programs, uninstall, projects, junk, disk) — see [CLI.md](CLI.md).
 
 | Option | Effect |
 |---|---|

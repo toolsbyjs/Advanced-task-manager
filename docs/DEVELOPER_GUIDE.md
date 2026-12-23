@@ -14,8 +14,8 @@ Everything you need to build, change and extend the app. Read [ARCHITECTURE.md](
 ## 2. Building and running
 
 ```powershell
-cargo build                     # debug build: target\debug\advanced_taskmanager.exe
-cargo build --release           # optimised:   target\release\advanced_taskmanager.exe
+cargo build                     # debug build: target\debug\atm.exe (+ atmc.exe, the console companion)
+cargo build --release           # optimised:   target\release\atm.exe
 cargo run -- --page processes   # run with arguments
 ```
 
@@ -33,13 +33,14 @@ The debug profile uses `opt-level = 1` for our code and `opt-level = 2` for depe
 | `--screenshot <file>` | Draw ≥120 frames after ≥6 samples, save the window as PNG, exit. Opens without focus and behind other windows. |
 | `--leftovers-test <name> <file>` | Write what a leftover scan finds for a program (all three levels, ticked or not) to a text file; deletes nothing |
 | `--uninstall-runner-test "<command>" <file> [program]` | Run any command through `cleanup::uninstall_and_wait` (child/helper tracking, exit codes) and write the outcome; with a program name its entry and folder are used for the "still installed?" check, but its real uninstaller is not run |
+| `--projects-test <folder> <out.txt>` | List the projects and artifact folders the Project cleaner finds (deletes nothing) |
 | `--locks-test <file or folder> <out.txt>` | Write which processes use a path (Restart Manager), for checking the File & DLL finder |
 | `--wait <secs>` | With `--screenshot`, wait longer (for slow PowerShell pages) |
 
 Example — check the memory map tab of Explorer:
 ```powershell
 $ex = (Get-Process explorer).Id
-.\target\debug\advanced_taskmanager.exe --screenshot shots\mem.png --view admin --page inspector --pid $ex --tab memory
+.\target\debug\atm.exe --screenshot shots\mem.png --view admin --page inspector --pid $ex --tab memory
 ```
 
 ### Testing the Admin view
@@ -49,6 +50,9 @@ Run the exe from an elevated terminal, or click **🛡 Admin** and accept UAC. T
 
 ```
 src/
+  lib.rs         the engine as a library (atm_core), shared by both programs
+  cli.rs         command line: commands, argument parsing, tables/JSON, exit codes (see docs/CLI.md)
+  bin/atmc.rs    console companion (shipped also as atm.com)
   main.rs        arguments, window options (icon), screenshot mode, start-up page
   config.rs      saved settings (serde): columns, rules, profiles, schedules, scripts, dashboards, UiPrefs
   collector.rs   the sampler thread, shared State, history rings, timeline, rule/profile/schedule engine, CSV recorder
@@ -59,6 +63,7 @@ src/
   etw.rs         real-time ETW session + TDH field decoder
   queries.rs     PowerShell/CIM/powercfg queries (services, startup, tasks, drivers, devices, power,
                  adapters, Windows config, events, sensors, disk health, snapshots)
+  projects.rs    project cleaner (like kondo): project kinds and their artifact folders, scan, safe clean
   tools.rs       power-user utilities: close TCP connections, window list and actions, who-is-using-a-file
                  (Restart Manager), DLL search, memory-list commands, crash events, stability index, dump files
   cleanup.rs     uninstaller & clean-up: installed programs (registry), uninstall runner, leftover
@@ -82,6 +87,7 @@ src/
     cleanup.rs   clean-up pages (uninstaller wizard, apps, extensions, junk, privacy, shred, backups, tools)
     diskspace.rs disk space analyzer page (tree, largest files, types, duplicates, treemap)
     deep.rs      inspector, kernel objects, ETW, Event Viewer, timeline, recording, graphs, sensors, disk health
+    projects.rs  project cleaner page
     utilities.rs network connections, windows, file & DLL finder, crashes & reliability pages
     insights.rs  health, bottlenecks, behaviour, leaks, startup analysis, correlations
     automation.rs rules, alerts, profiles, schedules, scripts
@@ -142,7 +148,7 @@ Rules:
 ### Glyphs
 The fonts lack: `● → ↓ ↑ ▸ ▾ ◆ ▲ ▼ ↵ │ ✕ ⬤ ✥ ⇆ 🧠 🩺 🧵 🧩 🧭`. Use `⏺ ➡ ⬇ ⬆ ⏵ ⏷ 💠 🔼 🔽 Enter | ✖ ☰ 📉`. To test a set of characters:
 ```powershell
-Start-Process target\debug\advanced_taskmanager.exe -Environment @{ DTM_GLYPHS = "★☆⌨" } -Wait
+Start-Process target\debug\atm.exe -Environment @{ DTM_GLYPHS = "★☆⌨" } -Wait
 Get-Content glyphs_missing.txt
 ```
 
@@ -179,13 +185,19 @@ cargo run --release --example make_icon
 ```
 It rewrites `assets/icon.ico` (16, 20, 24, 32, 40, 48, 64, 128, 256 px), `assets/icon-256.png` and `assets/icon-512.png`, and leaves previews of every size in `target/icon-preview/`. `build.rs` converts the `.ico` into a resource (`app_icon.res`) that the MSVC linker embeds in the executable; `ui::app_icon()` gives the same picture to the window and top bar. Copy `assets/icon-256.png` to `docs/images/icon.png` for the README and website.
 
+### Add a command-line command
+Add an entry to `COMMANDS` in `cli.rs` (name, usage, description) and an arm in `dispatch`. Use `sample(n)` for live data (it samples passively: no rules or settings writes), print with `table`/`kv`, or `print_json` when `--json` is set, and return `Fail(code, message)` with exit code 1 (failed), 2 (usage) or 3 (nothing matched). Anything that removes data must require `--yes`. Document it in `docs/CLI.md`.
+
+### Add a project type to the Project cleaner
+Add a `Kind` to `projects::KINDS`: its name, marker files (`File`, `Ext` or a relative `Rel` path), the folders its tools recreate (only these are ever removed) and, if it is a more specific variant of another kind, that kind in `hides`. Check it with `--projects-test <folder> out.txt` and `cargo test --lib projects`.
+
 ### Add a junk-file category
 Add a `JunkCat` to `cleanup::junk_categories()` (key, name, plain-language explanation, `admin`, `default_on`, folders, optional file-name pattern). Scanning, sizes, cleaning and the page pick it up automatically. Only add locations that are safe to empty while Windows runs.
 
 ### Add a leftover location
 Add the folder to the `roots` list (or a registry base to `bases`) in `cleanup::scan_leftovers_inner`. Check the result with
 ```powershell
-.\target\debug\advanced_taskmanager.exe --leftovers-test "Program name" shots\lo.txt
+.\target\debug\atm.exe --leftovers-test "Program name" shots\lo.txt
 ```
 on several installed programs, including ones whose publisher has other products (shared folders must come out unticked).
 
@@ -216,7 +228,7 @@ Add a variant to `ui::cleanup::Pending`, open it with `ask(app, title, text, Pen
 cargo fmt --all
 cargo clippy --all-targets
 cargo build --release
-.\target\release\advanced_taskmanager.exe --screenshot shots\check.png
+.\target\release\atm.exe --screenshot shots\check.png
 ```
 Look at the picture; test in the Standard view and, if relevant, the Admin view and the Light theme. Update `CHANGELOG.md`.
 
@@ -224,7 +236,7 @@ Look at the picture; test in the Standard view and, if relevant, the Admin view 
 
 1. Bump `version` in `Cargo.toml`; move *Unreleased* in `CHANGELOG.md` under the new version and date.
 2. `cargo build --release`.
-3. Ship `target\release\advanced_taskmanager.exe` together with `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES.md`.
+3. Ship `target\release\atm.exe`, `atmc.exe` and a copy of `atmc.exe` named `atm.com` together with `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES.md` (the release workflow does this).
 4. Optionally sign the executable (`signtool sign /fd SHA256 …`) so Windows SmartScreen trusts it.
 
 ## 10. Project home

@@ -711,12 +711,12 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 <span class="pr">PS&gt;</span> git clone https://github.com/toolsbyjs/Advanced-task-manager.git
 <span class="pr">PS&gt;</span> cd Advanced-task-manager
 <span class="pr">PS&gt;</span> cargo build --release
-<span class="pr">PS&gt;</span> .\target\release\advanced_taskmanager.exe
+<span class="pr">PS&gt;</span> .\target\release\atm.exe
 <span class="ok">Opens in the Standard view. Click Admin in the top bar for the Admin view.</span></pre>
         </div>
         <div class="glass dl rv">
           <h3>Download</h3>
-          <p>Get <code>advanced_taskmanager.exe</code> from the releases page. There's nothing to install: run the program, and remove it by deleting the file. Each release includes a SHA-256 checksum.</p>
+          <p>Get <code>atm.exe</code> from the releases page. There's nothing to install: run the program, and remove it by deleting the file. Each release includes a SHA-256 checksum.</p>
           <div><a class="btn" href="https://github.com/toolsbyjs/Advanced-task-manager/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download the latest release</a></div>
           <div class="opts-wrap">
             <table class="opts">
@@ -1161,7 +1161,7 @@ $$('[data-tilt]').forEach(el=>{
 
 /* ---------- terminal: type when seen, copy ---------- */
 const pre=$('#termPre');const termHTML=pre.innerHTML;
-const cmds='git clone https://github.com/toolsbyjs/Advanced-task-manager.git\ncd Advanced-task-manager\ncargo build --release\n.\\target\\release\\advanced_taskmanager.exe';
+const cmds='git clone https://github.com/toolsbyjs/Advanced-task-manager.git\ncd Advanced-task-manager\ncargo build --release\n.\\target\\release\\atm.exe';
 $('#copyBtn').addEventListener('click',async e=>{
   try{await navigator.clipboard.writeText(cmds);e.target.textContent='Copied';}catch{e.target.textContent='Select and copy';}
   setTimeout(()=>e.target.textContent='Copy',1600);
