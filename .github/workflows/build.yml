@@ -1,0 +1,62 @@
+name: Build
+
+# Every push (and pull request) builds, tests and packages the app; the package is
+# attached to the run as an artifact. Version tags are released by release.yml.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Package
+        id: pkg
+        run: |
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $name = "atm-v$ver-$sha-windows-x64"
+          New-Item -ItemType Directory -Force "pkg/$name" | Out-Null
+          # Same layout as a release: atm.exe opens the app, atm.com runs `atm <command>` in a terminal.
+          Copy-Item target/release/atmc.exe "pkg/$name/atm.com"
+          Copy-Item target/release/atm.exe, target/release/atmc.exe, LICENSE, README.md, THIRD_PARTY_NOTICES.md, CHANGELOG.md "pkg/$name/"
+          Get-ChildItem "pkg/$name" -File | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content "pkg/$name/SHA256SUMS.txt"
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.name }}
+          path: pkg/${{ steps.pkg.outputs.name }}
+          retention-days: 30

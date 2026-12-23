@@ -1,12 +1,9 @@
 name: Deploy website
 
+# Every push to main republishes the site (GitHub Pages deploys only from main).
 on:
   push:
     branches: [main]
-    paths:
-      - "docs/website/**"
-      - "docs/images/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

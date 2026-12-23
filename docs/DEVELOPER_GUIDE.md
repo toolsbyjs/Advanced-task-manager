@@ -241,4 +241,4 @@ Look at the picture; test in the Standard view and, if relevant, the Admin view 
 
 ## 10. Project home
 
-The repository is <https://github.com/toolsbyjs/Advanced-task-manager>. Releases are published at <https://github.com/toolsbyjs/Advanced-task-manager/releases>, and the website (`docs/website/index.html`) is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` that touches the site or its images.
+The repository is <https://github.com/toolsbyjs/Advanced-task-manager>. Releases are published at <https://github.com/toolsbyjs/Advanced-task-manager/releases>, and the website (`docs/website/index.html`) is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`. Every push and pull request is also built, tested and packaged by `.github/workflows/build.yml`; the package (same layout as a release zip) is attached to the run as an artifact for 30 days.
