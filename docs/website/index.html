@@ -473,7 +473,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   <div class="wrap">
     <div class="stats rv">
       <div class="stat"><b data-count="50">50</b><span>pages across six areas</span></div>
-      <div class="stat"><b data-count="33">33</b><span>commands for the terminal and scripts</span></div>
+      <div class="stat"><b data-count="34">34</b><span>commands for the terminal and scripts</span></div>
       <div class="stat"><b><span data-count="12">12</span><small>ms</small></b><span>monitor cost per second, one core (about)</span></div>
       <div class="stat"><b data-count="0">0</b><span>bytes sent off your PC</span></div>
     </div>
@@ -706,11 +706,11 @@ PID    NAME          CPU%  MEMORY   WORKING SET  DISK       THREADS  HANDLES  US
           </div>
         </div>
         <div class="glass cmds rv">
-          <h3>33 commands</h3>
+          <h3>34 commands</h3>
           <p><code>atm help &lt;command&gt;</code> lists the options of each one.</p>
           <div class="cg" style="--c:var(--cy)"><b>Monitoring</b><code>stats</code><code>ps</code><code>top</code><code>info</code><code>health</code><code>bottlenecks</code><code>report</code><code>sysinfo</code></div>
           <div class="cg" style="--c:var(--gr)"><b>Processes</b><code>kill</code><code>suspend</code><code>resume</code><code>priority</code><code>efficiency</code><code>dump</code></div>
-          <div class="cg" style="--c:var(--vi)"><b>Network, windows, files</b><code>net</code><code>net-close</code><code>windows</code><code>window</code><code>locks</code><code>find-dll</code></div>
+          <div class="cg" style="--c:var(--vi)"><b>Network, windows, files</b><code>net</code><code>net-traffic</code><code>net-close</code><code>windows</code><code>window</code><code>locks</code><code>find-dll</code></div>
           <div class="cg" style="--c:var(--ye)"><b>System</b><code>services</code><code>service</code><code>startup</code><code>events</code><code>crashes</code><code>memory</code></div>
           <div class="cg" style="--c:var(--or)"><b>Clean-up</b><code>programs</code><code>uninstall</code><code>projects</code><code>junk</code><code>disk</code></div>
           <div class="cg" style="--c:var(--pk)"><b>About</b><code>version</code><code>help</code></div>
@@ -798,7 +798,7 @@ PID    NAME          CPU%  MEMORY   WORKING SET  DISK       THREADS  HANDLES  US
               <tr><td><code>--compact</code></td><td>icons-only sidebar</td></tr>
               <tr><td><code>--scan D:\</code></td><td>open the disk space analyzer and scan</td></tr>
               <tr><td><code>--screenshot shot.png</code></td><td>save a picture of the window and exit</td></tr>
-              <tr><td><code>atm help</code></td><td>list the <a href="#cli">33 terminal commands</a></td></tr>
+              <tr><td><code>atm help</code></td><td>list the <a href="#cli">34 terminal commands</a></td></tr>
             </table>
           </div>
         </div>
@@ -837,7 +837,7 @@ PID    NAME          CPU%  MEMORY   WORKING SET  DISK       THREADS  HANDLES  US
         <details><summary>Is the uninstaller safe?<i></i></summary><p>It runs each program's own uninstaller first and waits for it and any helper it starts to finish, then checks the program is really gone before showing leftovers. Registry keys are backed up and can be restored with one click, files go to the Recycle Bin, and anything another installed program also uses is left unticked.</p></details>
         <details><summary>How fast is the disk space analyzer?<i></i></summary><p>In the Admin view a whole NTFS drive is read straight from its file table, usually in seconds. In the Standard view folders are walked with several threads: about 260,000 files took around a second in testing.</p></details>
         <details><summary>What does the Project cleaner delete?<i></i></summary><p>Only build output and downloaded dependencies of projects it recognises by their files, such as <code>target</code> next to <code>Cargo.toml</code> or <code>node_modules</code> next to <code>package.json</code>. Your source files are never touched. Each folder is checked again right before removal, links and junctions are not followed, and by default everything goes to the Recycle Bin. A rebuild or package restore brings the folders back.</p></details>
-        <details><summary>Can I use it from scripts or a remote session?<i></i></summary><p>Yes. <code>atm &lt;command&gt;</code> runs any of 33 commands without opening the window, prints a table or JSON with <code>--json</code>, and sets an exit code your script can check. It works in PowerShell, <code>cmd</code>, remote PowerShell and Task Scheduler. See the <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/CLI.md">command-line reference</a>.</p></details>
+        <details><summary>Can I use it from scripts or a remote session?<i></i></summary><p>Yes. <code>atm &lt;command&gt;</code> runs any of 34 commands without opening the window, prints a table or JSON with <code>--json</code>, and sets an exit code your script can check. It works in PowerShell, <code>cmd</code>, remote PowerShell and Task Scheduler. See the <a href="https://github.com/toolsbyjs/Advanced-task-manager/blob/main/docs/CLI.md">command-line reference</a>.</p></details>
         <details><summary>Where are my settings?<i></i></summary><p>In <code>%APPDATA%\AdvancedTaskManager</code>, together with snapshots, recordings, reports, dumps, uninstall history and registry backups. Delete that folder to remove everything.</p></details>
         <details><summary>Is it free?<i></i></summary><p>Yes. It is open source under the MIT licence.</p></details>
       </div>

@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added — Network monitor
+- New **Network monitor** page (Monitor), like the Network tab of Resource Monitor: receive and send speed and totals per process and per connection, inbound or outbound direction, host names, resent segments, listening ports, and a log of opened, closed and failed connections. Traffic and host names need administrator rights.
+- Per connection: latency, why it failed or ended, adapter, and a details window with a graph. Also totals per remote host, DNS lookups per process, the services inside `svchost.exe`, and the Windows Firewall decision for each listening port with its rule.
+- `atm net-traffic` measures the same from the command line, with `--json` for scripts.
+- **Watch traffic** button in a process's Network tab.
+
 ### Changed
 - The program is now **`atm.exe`** (was `advanced_taskmanager.exe`). The engine is a library (`atm_core`) shared by the app and the new console companion.
 

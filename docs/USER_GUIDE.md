@@ -90,6 +90,18 @@ Build your own dashboards from 15 widgets (graphs, CPU cores, top lists, alerts,
 - *Security* (Admin) — user, SID, integrity level, elevation, token type, privileges and groups.
 - *History* — peaks, averages and events for this process.
 
+### Network monitor
+Like the Network tab of Windows' Resource Monitor. The top list shows every process with network activity: current receive and send speed, totals, and open inbound and outbound connections. Click a process to see only its graph and connections. For `svchost.exe` the Windows services inside it are named. Below are five tabs:
+
+- **Connections**: direction, protocol and usual service, both addresses (with the host name when its lookup was seen), state, speed, totals and *Resent* (segments sent again, a sign of a poor link). New connections flash green; closed ones stay for a minute in red.
+  *Latency* is the round-trip time Windows measures. Click a row for a details window with a graph, adapter, latency range and timeouts.
+- **Remote hosts**: totals per remote address, where it is (local network, internet, …) and which processes use it. Click one to see its connections.
+- **Listening ports**: which process waits for connections, on which adapter, and what Windows Firewall does with connections from other machines, with the rule that decides. *Partly allowed* means only some senders, users or networks.
+- **DNS lookups**: names that programs looked up through Windows, the result and the addresses returned. Browsers with their own secure DNS don't appear, and some lookups are made by a Windows service for the program.
+- **Connection log**: every TCP connection opened or closed since the page was first opened, with the amounts moved and why it ended (for example *reset by the other side*), and failed attempts with the reason (refused, timed out, unreachable).
+
+Traffic amounts, latency, host names, DNS lookups, failure reasons and very short connections need administrator rights. Without them the page shows connections and directions only. Counting starts when you first open the page and goes on until you close the app. *Direction* means who opened a TCP connection; for connections that already existed it is worked out from the listening ports, and for UDP from who sent first. Amounts are the data itself, without packet overhead, so they are a little below the adapter's figures. Windows file sharing usually counts as *System*.
+
 ### Network connections
 Like TCPView: every TCP and UDP endpoint, the process that owns it, local and remote address and state. New connections flash green for a few seconds and closed ones red. Filter by protocol, state or text (process, address, port, PID), hide local-only traffic, or **⏸ Pause** to read. Right-click a row to **close** an IPv4 TCP connection (Admin view), inspect or end the process, or copy the row.
 
@@ -298,7 +310,7 @@ Everything the app saves stays on your PC in `%APPDATA%\AdvancedTaskManager` (Se
 
 **Why are fan speeds or voltages "not available"?** Most PCs don't report them to Windows; only vendor tools with special drivers can read them.
 
-**Why can't I see bandwidth per app?** Windows doesn't count network bytes per process by default. The Network tab shows each app's connections; the Live system events page (Admin) shows network activity per process.
+**Why can't I see bandwidth per app?** You can, on the **Network monitor** page. Windows gives these figures to administrators only, so restart in the Admin view.
 
 **A page says "Reading from Windows…" for a while.** Pages like Services, Devices and Windows settings ask Windows' management tools, which can take 5–30 seconds the first time.
 

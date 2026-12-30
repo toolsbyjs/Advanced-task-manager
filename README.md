@@ -11,7 +11,7 @@ Written in Rust with [egui](https://github.com/emilk/egui). One small program, n
 
 | Area | What you get |
 |---|---|
-| **Monitoring core** | Live dashboard, process explorer with tree view, 40+ columns, CPU (per core, kernel/DPC/interrupt time, clock), memory composition (in use / modified / standby / free / compressed / pools), physical disks (active time, queue, response time), network adapters, GPU engines and memory, per-process GPU use. |
+| **Monitoring core** | Live dashboard, process explorer with tree view, 40+ columns, CPU (per core, kernel/DPC/interrupt time, clock), memory composition (in use / modified / standby / free / compressed / pools), physical disks (active time, queue, response time), network adapters, GPU engines and memory, per-process GPU use. **Network monitor**: inbound and outbound connections, traffic, hosts and listening ports per process. |
 | **Two views** | **Standard view** for everyday use. **Admin view** (runs as administrator) adds threads, modules, memory maps, handles, security tokens, kernel objects, live system events (ETW) and full control. |
 | **Disk space analyzer** | Scan any drive or folder and see every folder's size and share of its parent, the largest files (with name, wildcard and type filters), space per file type, duplicate files and a zoomable colour treemap. Whole NTFS drives scan in seconds in the Admin view by reading the drive's file table directly. Export to CSV, copy paths, open in Explorer or a command prompt, move to the Recycle Bin. |
 | **Uninstaller & clean-up** | Uninstall programs (normal, quick/silent or forced), then scan for leftovers in the registry, program folders, app data, Start menu and desktop (safe / moderate / advanced) — every registry key is backed up first, files go to the Recycle Bin, and items shared with other installed programs are left unticked. Uninstall history, Windows (Store) apps, browser extensions for Chrome, Edge, Brave, Vivaldi, Opera and Firefox, junk-file cleaner, privacy cleaner, secure file delete, registry backups and restore points, and a launcher for 23 Windows tools. |
@@ -85,19 +85,20 @@ Everything important works from a terminal too. The release zip contains `atm.ex
 atm stats
 atm ps --sort mem --top 10
 atm net --listening
+atm net-traffic --interval 10
 atm locks "C:\Reports\q3.xlsx"
 atm health --json > health.json
 atm projects D:\dev --older 90 --clean --yes
 ```
 
-Thirty-three commands cover processes (end, suspend, priority, efficiency, dumps), performance, network connections, windows, services, startup, events, crashes, health reports, file locks, DLLs, memory lists, programs and uninstall, project and junk clean-up and disk usage. `--json` gives machine-readable output; exit codes are 0 done, 1 failed, 2 wrong usage, 3 nothing matched. Full reference: [docs/CLI.md](docs/CLI.md).
+Thirty-four commands cover processes (end, suspend, priority, efficiency, dumps), performance, network connections, windows, services, startup, events, crashes, health reports, file locks, DLLs, memory lists, programs and uninstall, project and junk clean-up and disk usage. `--json` gives machine-readable output; exit codes are 0 done, 1 failed, 2 wrong usage, 3 nothing matched. Full reference: [docs/CLI.md](docs/CLI.md).
 
 ## Documentation
 
 | Document | For |
 |---|---|
 | [User guide](docs/USER_GUIDE.md) | Every page explained, safety nets, tips and FAQ |
-| [Feature reference](docs/FEATURES.md) | All 46 pages on one page: what each does, what needs the Admin view, command-line names |
+| [Feature reference](docs/FEATURES.md) | All 52 pages on one page: what each does, what needs the Admin view, command-line names |
 | [Developer guide](docs/DEVELOPER_GUIDE.md) | Building, debugging, adding pages, columns, rules and data sources |
 | [Architecture](docs/ARCHITECTURE.md) | How the sampler, Windows readers and UI fit together |
 | [Contributing](CONTRIBUTING.md) | How to propose changes |

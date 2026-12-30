@@ -29,6 +29,11 @@ Advanced TaskManager is a single Windows executable with two threads that matter
 
       etw.rs: when started from the Live system events page, a private real-time ETW session
               feeds a callback thread that decodes events with TDH into its own ring buffer.
+      netmon.rs: started by the Network monitor page or `atm net-traffic`. Its own ETW session
+              (Kernel-Network, DNS-Client, a few TCPIP events) only adds up bytes per connection; once a second a
+              thread merges them with the TCP/UDP tables. Sessions are named after the process
+              ID, and one left behind by a crash is stopped at the next start. netinfo.rs adds services,
+              adapters, latency (TCP extended statistics) and firewall rules.
 ```
 
 ## Data flow per sample

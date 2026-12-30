@@ -13,7 +13,8 @@ To show you what your PC is doing, the app reads — only while it runs, and onl
 - Windows event logs you choose to view,
 - the list of installed programs, Store apps and browser extensions (names, versions and folders — never browsing history, passwords or cookies),
 - file and folder names and sizes when you scan in the Disk space analyzer, and sizes of temporary and cache folders in the Junk files cleaner,
-- live system events (ETW) only while you run a trace in the Admin view.
+- live system events (ETW) only while you run a trace in the Admin view,
+- as administrator, once you open the Network monitor (until the app closes) or while `atm net-traffic` runs: the size and addresses of network traffic per process, the host names looked up and by which process. Kept in memory only.
 
 ## What the app stores
 

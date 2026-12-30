@@ -19,6 +19,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 | Process explorer | `processes` | Flat or tree grid; search; quick filters (user session, services, elevated, suspended, active now); 44 columns (17 in Standard view); 7 column groups; column ordering; hold order; heat colours; actions (end, end tree, priority, efficiency mode, suspend/resume, affinity, dump, location, properties, copy); a resizable inspector on the right (or below) with live CPU/memory/disk mini-charts and tabs General, Performance, Network, History, and in Admin view Threads, Modules, Memory map, Handles, Security. | ◐ |
 | Performance Observatory | `performance` | Large charts sharing one 1 min – 1 h window with synced crosshairs, timeline event markers, drag-to-zoom and comparison with the previous period. CPU (per-core heatmap and graphs, kernel/DPC/interrupt time, clocks, context switches, system calls, run queue), memory composition, pressure and pools, each physical disk (active time, throughput, IOPS, latency, queue), each network adapter, GPU engines and memory. | — |
 | Process history | `history` | Every start and exit seen, with lifetime, peak CPU and peak memory. | — |
+| Network monitor | `netmonitor` | Per process and per connection: direction (inbound/outbound), receive and send speed, totals, latency, resent segments, host name, service and state; details window with graph; totals per remote host; DNS lookups per process; graph for all or one process; listening ports with the Windows Firewall decision and rule; log of opened, closed and failed connections with reasons; services inside svchost; filters, sorting, pause, copy as a table. | ◐ (traffic, latency, DNS, failures) |
 | Network connections | `connections` | Every TCP/UDP endpoint with process, addresses and state; new/closed highlighting; filters; pause; close a TCP connection (Admin), inspect, end, copy. | ◐ (close) |
 | Windows | `windows` | Every top-level window: process, state incl. *not responding*, size, class; bring to front, minimize, maximize, restore, close, end owner; pick a window by switching to it. | — |
 | System information | `sysinfo` | Computer, Windows, firmware/board, processor, memory modules, graphics, disks, monitors, sound. | — |
@@ -93,7 +94,7 @@ Open any page from the sidebar, with **Ctrl+K** (type its name) or at start-up w
 
 ## Command line
 
-Besides the start options below, `atm <command>` runs any of 33 commands without opening the window (processes, performance, network, windows, services, events, crashes, health, locks, DLLs, memory, programs, uninstall, projects, junk, disk) — see [CLI.md](CLI.md).
+Besides the start options below, `atm <command>` runs any of 34 commands without opening the window (processes, performance, network, windows, services, events, crashes, health, locks, DLLs, memory, programs, uninstall, projects, junk, disk) — see [CLI.md](CLI.md).
 
 | Option | Effect |
 |---|---|
@@ -116,4 +117,4 @@ Besides the start options below, `atm <command>` runs any of 33 commands without
 | "Hunter mode" (target a program by its window/icon) | Not planned |
 | Wiping free space on a whole drive | Fills the drive temporarily; use `cipher /w:` or BitLocker instead |
 | Fan speeds and voltages on most PCs | Windows exposes no standard reading without vendor drivers |
-| Bandwidth per process in the process table | Windows doesn't count it by default; see Live system events |
+| Bandwidth per process in the process table | Needs a running trace; see the Network monitor page |

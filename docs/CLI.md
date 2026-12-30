@@ -59,6 +59,7 @@ While a command measures (stats, ps, health…), sampling is **passive**: your r
 | Command | What it does |
 |---|---|
 | `atm net [--listening] [--established] [--pid N] [--filter TEXT]` | Connections with their processes |
+| `atm net-traffic [--interval SECS] [--pid N] [--filter TEXT]` | Measure for some seconds (default 5) what each process receives and sends, per connection, with direction, latency, host name and resent segments, plus failed connections and name lookups (administrator) |
 | `atm net-close <local> <remote>` | Close an IPv4 TCP connection (addresses exactly as `atm net` prints them; administrator) |
 | `atm windows [--all] [--hung]` | Open windows; `--hung` lists only those not responding (exit 3 if none) |
 | `atm window <handle> <front\|min\|max\|restore\|close>` | Act on a window |
