@@ -4,7 +4,7 @@
 
 use crate::collector::{self, ProcInfo, Shared, State};
 use crate::util::{self, fmt_bytes, fmt_num, fmt_rate};
-use crate::{cleanup, disk, intel, projects, queries, sys, tools};
+use crate::{cleanup, disk, intel, netinfo, netmon, projects, queries, sys, tools};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Write;
@@ -24,6 +24,7 @@ const COMMANDS: &[(&str, &str, &str)] = &[
     ("efficiency", "efficiency <pid|name> <on|off> [--all]", "Turn Efficiency mode on or off"),
     ("dump", "dump <pid> [--full] [--out FILE]", "Write a memory dump of a process"),
     ("net", "net [--listening] [--established] [--pid N] [--filter TEXT]", "TCP/UDP connections and the processes that own them"),
+    ("net-traffic", "net-traffic [--interval SECS] [--pid N] [--filter TEXT]", "Measure inbound and outbound traffic per process and connection (administrator)"),
     ("net-close", "net-close <local-address> <remote-address>", "Close an IPv4 TCP connection (administrator)"),
     ("windows", "windows [--all] [--hung]", "Open windows, their processes and whether they respond"),
     ("window", "window <handle> <front|min|max|restore|close>", "Act on a window (handle from `windows`)"),
@@ -230,6 +231,17 @@ fn sample(n: u64) -> Shared {
         std::thread::sleep(Duration::from_millis(50));
     }
     shared
+}
+
+/// Ctrl+C skips destructors, and a trace session would keep running without its owner.
+fn end_trace_on_ctrl_c() {
+    unsafe extern "system" fn handler(_: u32) -> i32 {
+        netmon::stop_own_session();
+        0 // then the default handling: exit
+    }
+    unsafe {
+        windows_sys::Win32::System::Console::SetConsoleCtrlHandler(Some(handler), 1);
+    }
 }
 
 /// Processes matching a PID or a name (with or without .exe, any case).
@@ -682,6 +694,71 @@ fn dispatch(a: &Args) -> Result<(), Fail> {
                 let rows: Vec<Vec<String>> = v.iter().map(|c| vec![c.proto.to_string(), c.local.clone(), c.remote.clone(), c.state.to_string(), c.pid.to_string(), name(c.pid)]).collect();
                 table(&["PROTO", "LOCAL", "REMOTE", "STATE", "PID", "PROCESS"], &rows);
                 println!("\n{} connections", v.len());
+            }
+            Ok(())
+        }
+        "net-traffic" => {
+            let secs = a.num("--interval", 5)?.clamp(2, 3600);
+            let pid: Option<u32> = match a.val("--pid") {
+                Some(p) => Some(p.parse().map_err(|_| usage(format!("--pid expects a number, not '{p}'")))?),
+                None => None,
+            };
+            let f = a.val("--filter").unwrap_or("").to_lowercase();
+            let sh = sample(1);
+            end_trace_on_ctrl_c();
+            let mon = netmon::Monitor::start(sh, egui::Context::default());
+            if let Some(e) = &mon.model.lock().unwrap().no_traffic {
+                return Err(Fail(1, e.clone()));
+            }
+            if !json {
+                eprintln!("Measuring for {secs} seconds…");
+            }
+            std::thread::sleep(Duration::from_secs(secs) + Duration::from_millis(1500));
+            let m = mon.model.lock().unwrap();
+            let name = |p: u32| m.procs.get(&p).map(|x| x.name.clone()).unwrap_or_else(|| "?".into());
+            let host = |k: &netmon::Key| m.host(&k.remote.ip()).unwrap_or("").to_string();
+            let mut v: Vec<&netmon::Flow> = m
+                .flows
+                .values()
+                .filter(|x| x.traffic.rx + x.traffic.tx > 0)
+                .filter(|x| pid.map(|p| x.key.pid == p).unwrap_or(true))
+                .filter(|x| f.is_empty() || name(x.key.pid).to_lowercase().contains(&f) || x.key.remote.to_string().contains(&f) || x.key.local.to_string().contains(&f) || host(&x.key).to_lowercase().contains(&f))
+                .collect();
+            v.sort_by_key(|x| std::cmp::Reverse(x.traffic.rx + x.traffic.tx));
+            let shown = |p: u32, n: &str, more: &str| pid.map(|x| x == p).unwrap_or(true) && (f.is_empty() || n.to_lowercase().contains(&f) || more.to_lowercase().contains(&f));
+            let fails: Vec<&netmon::LogEntry> = m.log.iter().filter(|e| e.kind == netmon::LogKind::Failed && shown(e.pid, &e.name, &e.flow.map(|x| x.0.remote.to_string()).unwrap_or_default())).collect();
+            let lookups: Vec<&netmon::Lookup> = m.lookups.iter().filter(|l| shown(l.pid, &l.process, &l.host)).collect();
+            let proto = |k: &netmon::Key| if k.tcp { "TCP" } else { "UDP" };
+            if json {
+                print_json(&json!({
+                    "seconds": util::now_unix() - m.started,
+                    "events_lost": m.lost,
+                    "received": m.total.rx,
+                    "sent": m.total.tx,
+                    "connections": v.iter().map(|x| json!({"process": name(x.key.pid), "pid": x.key.pid, "protocol": proto(&x.key), "direction": x.dir.label(), "local": x.key.local.to_string(), "remote": x.key.remote.to_string(), "host": host(&x.key), "state": x.state, "received": x.traffic.rx, "sent": x.traffic.tx, "retransmits": x.retrans, "local_only": x.local_only(), "latency_ms": x.path.map(|p| p.rtt), "area": netinfo::area(&x.key.remote.ip()), "services": m.procs.get(&x.key.pid).map(|p| p.services.clone())})).collect::<Vec<_>>(),
+                    "failures": fails.iter().map(|e| json!({"process": e.name, "pid": e.pid, "remote": e.flow.map(|f| f.0.remote.to_string()), "reason": e.note})).collect::<Vec<_>>(),
+                    "lookups": lookups.iter().map(|l| json!({"process": l.process, "pid": l.pid, "name": l.host, "type": l.kind_name(), "result": l.result(), "answers": l.ips.iter().map(|i| i.to_string()).collect::<Vec<_>>()})).collect::<Vec<_>>(),
+                }));
+            } else {
+                let rows: Vec<Vec<String>> = v
+                    .iter()
+                    .map(|x| vec![name(x.key.pid), x.key.pid.to_string(), proto(&x.key).into(), x.dir.label().into(), x.key.local.to_string(), x.key.remote.to_string(), fmt_bytes(x.traffic.rx as f64), fmt_bytes(x.traffic.tx as f64), x.path.map(|p| format!("{} ms", p.rtt)).unwrap_or_else(|| "-".into()), x.retrans.to_string(), host(&x.key)])
+                    .collect();
+                table(&["PROCESS", "PID", "PROTO", "DIRECTION", "LOCAL", "REMOTE", "RECEIVED", "SENT", "LATENCY", "RETRANS", "HOST"], &rows);
+                if !fails.is_empty() {
+                    println!("\nFailed connections");
+                    let rows: Vec<Vec<String>> = fails.iter().map(|e| vec![e.name.clone(), e.pid.to_string(), e.flow.map(|f| f.0.remote.to_string()).unwrap_or_default(), e.note.clone()]).collect();
+                    table(&["PROCESS", "PID", "REMOTE", "REASON"], &rows);
+                }
+                if !lookups.is_empty() {
+                    println!("\nName lookups");
+                    let rows: Vec<Vec<String>> = lookups.iter().map(|l| vec![l.process.clone(), l.pid.to_string(), l.host.clone(), l.kind_name(), l.result()]).collect();
+                    table(&["PROCESS", "PID", "NAME", "TYPE", "RESULT"], &rows);
+                }
+                println!("\nNetwork total: received {}, sent {} (traffic within this PC not included)", fmt_bytes(m.total.rx as f64), fmt_bytes(m.total.tx as f64));
+                if m.lost > 0 {
+                    println!("{} events were lost; the real figures are higher.", m.lost);
+                }
             }
             Ok(())
         }
