@@ -600,7 +600,7 @@ fn network_page(ui: &mut Ui, cx: &Ctx, out: &mut Out, idx: usize) {
             if let Some(pid) = proc_bars(ui, &rows, ORANGE) {
                 out.open_pid = Some(pid);
             }
-            ui.label(RichText::new("Per-process bandwidth needs the live events page (Admin view).").color(c_dim()).size(11.0));
+            ui.label(RichText::new("See the Network monitor page for traffic per process and connection.").color(c_dim()).size(11.0));
         });
     });
 }

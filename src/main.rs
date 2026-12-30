@@ -152,6 +152,7 @@ fn page_from_name(n: &str) -> Option<ui::Page> {
         "dashboard" => Dashboard,
         "processes" => Processes,
         "performance" => Performance,
+        "netmonitor" | "netmon" | "traffic" | "resmon" => NetMonitor,
         "connections" | "tcpview" | "network" => Connections,
         "windows" | "windowlist" => WindowList,
         "filelocks" | "locks" | "finder" => FileLocks,

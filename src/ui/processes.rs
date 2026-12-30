@@ -1588,7 +1588,13 @@ fn tab_network(app: &mut App, ui: &mut Ui, pid: u32, ctx: &egui::Context) {
     let conns = d.conns.take_ok().unwrap_or_default();
     let est = conns.iter().filter(|c| c.state == "Established").count();
     let listen = conns.iter().filter(|c| c.state == "Listening" || c.proto.starts_with("UDP")).count();
-    ui.label(RichText::new(format!("{} endpoints: {est} connected, {listen} listening/open ports", conns.len())).color(c_dim()));
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(format!("{} endpoints: {est} connected, {listen} listening/open ports", conns.len())).color(c_dim()));
+        if ui.button("🔀 Watch traffic").on_hover_text("Open this process in the Network monitor").clicked() {
+            app.net.sel = Some(pid);
+            app.page = super::Page::NetMonitor;
+        }
+    });
     if conns.is_empty() {
         ui.label("No open network connections.");
         return;

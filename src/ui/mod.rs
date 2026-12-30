@@ -7,6 +7,7 @@ pub mod deep;
 pub mod diskspace;
 pub mod insights;
 pub mod manage;
+pub mod netmon;
 pub mod perf;
 pub mod processes;
 pub mod projects;
@@ -38,6 +39,7 @@ pub enum Page {
     History,
     SystemInfo,
     Connections,
+    NetMonitor,
     WindowList,
     DiskSpace,
     Services,
@@ -104,6 +106,7 @@ pub const NAV: &[(&str, &[PageInfo])] = &[
             pi(Page::Performance, "📈", "Performance", false),
             pi(Page::History, "⟲", "Process history", false),
             pi(Page::SystemInfo, "🖥", "System information", false),
+            pi(Page::NetMonitor, "🔀", "Network monitor", false),
             pi(Page::Connections, "📡", "Network connections", false),
             pi(Page::WindowList, "🖵", "Windows", false),
         ],
@@ -246,6 +249,7 @@ pub struct App {
     pub procs: processes::ProcUi,
     pub perf: perf::PerfUi,
     pub util: utilities::UtilUi,
+    pub net: netmon::NetUi,
     pub proj: projects::ProjUi,
     pub dash: dashboard::DashUi,
     pub manage: manage::ManageUi,
@@ -325,6 +329,7 @@ impl App {
             procs: processes::ProcUi { selected: opts.pid, tab: processes::tab_from_name(opts.tab.as_deref().unwrap_or("")), ..Default::default() },
             perf: perf::PerfUi::default(),
             util: utilities::UtilUi::default(),
+            net: netmon::NetUi { sel: opts.pid, tab: netmon::tab_from_name(opts.tab.as_deref().unwrap_or("")), ..Default::default() },
             proj: projects::ProjUi::default(),
             dash: dashboard::DashUi::default(),
             manage: manage::ManageUi::default(),
@@ -478,6 +483,7 @@ impl App {
             if let Err(e) = res {
                 eprintln!("screenshot failed: {e}");
             }
+            self.net.mon = None; // ends its trace session; exit() runs no destructors
             std::process::exit(0);
         }
         let samples = self.shared.lock().map(|s| s.samples).unwrap_or(0);
@@ -501,6 +507,7 @@ impl App {
             Page::Performance => perf::page(self, ui),
             Page::History => processes::history_page(self, ui),
             Page::SystemInfo => manage::system_info(self, ui, &ctx),
+            Page::NetMonitor => netmon::page(self, ui),
             Page::Connections => utilities::connections(self, ui),
             Page::WindowList => utilities::windows(self, ui),
             Page::FileLocks => utilities::file_locks(self, ui),
@@ -564,7 +571,7 @@ impl App {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         if ui.button(RichText::new("🛡 Restart as administrator").color(PURPLE)).clicked() {
-                            if sys::relaunch_as_admin("--admin") {
+                            if sys::relaunch_as_admin(if self.page == Page::NetMonitor { "--admin --page netmonitor" } else { "--admin" }) {
                                 std::process::exit(0);
                             } else {
                                 self.notify("Windows did not start the administrator copy (the prompt was cancelled?)", true);
