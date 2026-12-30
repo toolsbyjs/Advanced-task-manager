@@ -9,6 +9,8 @@ pub mod config;
 pub mod disk;
 pub mod etw;
 pub mod intel;
+pub mod netinfo;
+pub mod netmon;
 pub mod nt;
 pub mod pdh;
 pub mod projects;

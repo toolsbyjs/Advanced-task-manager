@@ -58,7 +58,7 @@ unsafe impl Send for Session {}
 
 const SESSION_NAME: &str = "AdvancedTaskManager-Live";
 
-fn props_buffer(name: &[u16]) -> Vec<u64> {
+pub(crate) fn props_buffer(name: &[u16]) -> Vec<u64> {
     let base = std::mem::size_of::<EVENT_TRACE_PROPERTIES>();
     let size = base + name.len() * 2 + 64;
     let mut buf: Vec<u64> = vec![0; size / 8 + 1];
